@@ -5,7 +5,8 @@ export const SHELL_FILES = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png',
   './src/app.js', './src/pwa.js',
-  './src/storage/session-store.js', './src/results/export.js',
+  './src/storage/session-store.js', './src/results/export.js', './src/results/navigation.js',
+  './src/settings.js',
   './src/images/compress.js', './src/images/files.js',
   './src/search/normalize.js', './src/search/client.js', './src/search/scheduler.js',
 ];

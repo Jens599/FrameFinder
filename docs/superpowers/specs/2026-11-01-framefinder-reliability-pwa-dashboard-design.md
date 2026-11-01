@@ -40,13 +40,29 @@ Use the selected **control dashboard** direction on both desktop and mobile. Ret
 
 - Collapse setup controls into a compact panel with a prominent add-images action and expandable settings.
 - Keep primary search/stop actions and progress status visible without forcing users to scan a desktop-style sidebar.
-- Use touch-sized controls and a responsive result-card layout that remains legible on narrow screens; avoid a cramped two-column grid when cards cannot display titles and metadata comfortably.
+- Use touch-sized controls and a responsive result-card layout that remains legible on narrow screens. The gallery gets a mobile-specific two-column card treatment with readable titles and metadata, rather than shrinking desktop list cards.
 - Preserve the dashboard's quick status and result actions while prioritizing the upload-to-review task flow.
+
+### Settings controls
+
+- Replace every native select/dropdown with accessible, visibly selected controls.
+- Use segmented native radio groups for discrete choices: candidate count, scene-vs-unique mode, result preference, and result layout.
+- Use labeled range inputs with live value outputs for concurrency, request spacing, upload target, maximum image dimension, and adult threshold. The adult-threshold range is disabled when a separate “No threshold” toggle is active.
+- Keep the safe request-spacing default explicit, show the current value and rate-limit caution near the control, and preserve all current supported setting values.
+
+### Results focus and detail pages
+
+- Add a results-focus toggle that hides the setup panel and lets results occupy the full page width. Provide an obvious return-to-setup action in focus mode. This is an in-page layout mode, not the browser Fullscreen API.
+- Support four result layouts: Detailed list, Mobile-first gallery, Compact rows, and Poster cards. All layouts must expose the same title, match confidence, episode/time, retry/remove, and candidate access.
+- Make every screenshot result open a dedicated detail view with a larger screenshot, the full candidate list, copy-title actions, and previous/next result navigation.
+- Represent detail navigation with a hash route such as `#result/<item-id>` so it works on static Vercel hosting without rewrite rules. Browser back/forward and refresh must restore the detail view after IndexedDB session restoration.
+- Detail routes use the local session. If an ID is missing or the item is not in the browser's IndexedDB, show a recoverable message with a return-to-results action; do not imply that local screenshot URLs are shareable across devices.
 
 ### Shared interaction requirements
 
 - Support file picker selection, multi-select, drag/drop, and pasting supported image data from the clipboard where the browser supports it; ordinary text paste must remain untouched.
 - Provide per-image removal, clear-session, retry, copy, and CSV export actions.
+- Ensure settings radios/sliders, results-focus toggle, layout controls, and detail navigation work with keyboard, screen readers, touch, and browser history.
 - Explain that originals remain in browser storage until a search is initiated; optimized image payloads are sent to trace.moe when searched.
 - Use semantic controls, keyboard-operable interactions, visible focus, accessible labels, and concise live announcements for batch state changes.
 
@@ -60,7 +76,7 @@ Use native HTML, CSS, and JavaScript ES modules with no compile step. Split resp
 - `src/search/`: trace.moe request client, admission gate, cooldown/retry policy, and response normalization.
 - `src/images/`: validation, hashing/deduplication, object URL lifecycle, and image compression.
 - `src/storage/`: versioned IndexedDB persistence and recovery.
-- `src/results/`: rendering, title ordering, copy, and CSV export.
+- `src/results/`: hash-based result detail routing and focus/layout state in addition to rendering, title ordering, copy, and CSV export.
 - `manifest.webmanifest`, local icon assets, and `sw.js`: PWA metadata, icons, and offline app shell.
 - `tests/`: unit-level tests for isolated logic and storage behaviors.
 
@@ -105,8 +121,9 @@ Use Bun's test runner for focused automated tests, without adding a build step. 
 - Duplicate-image detection, safe image preparation failure states, and object URL cleanup paths.
 - IndexedDB session save/restore, schema upgrade behavior, interrupted-job recovery, clear/remove operations, unavailable storage, and quota failure behavior.
 - CSV quoting and spreadsheet-formula neutralization.
+- Settings value mapping, result layout/focus state, and hash route parsing/restoration including missing item IDs.
 
-Add a browser/manual verification checklist for desktop and mobile widths, keyboard operation, screen-reader status announcements, file selection and removal, search/stop/retry, reload restoration, PWA install metadata, offline shell loading, online API availability, and Vercel production/preview deployments. Tests should verify behavior at module boundaries rather than mirror implementation details.
+Add a browser/manual verification checklist for desktop and mobile widths, keyboard operation, screen-reader status announcements, every settings input, all four result layouts, results-focus entry/exit, detail route open/back/forward/reload/previous/next/missing-ID behavior, file selection and removal, search/stop/retry, reload restoration, PWA install metadata, offline shell loading, online API availability, and Vercel production/preview deployments. Tests should verify behavior at module boundaries rather than mirror implementation details.
 
 ## Documentation
 
@@ -131,6 +148,10 @@ Add a README covering:
 8. README documentation describes deployment, testing, privacy, storage, and offline constraints.
 9. Manual accessibility and responsive checks pass for keyboard interaction and narrow-screen layouts.
 10. Pasting a supported clipboard image adds it through the same dedupe, persistence, and result workflow as file selection; text paste is not intercepted.
+11. No settings use dropdowns; discrete settings use selected segmented radios and numeric settings use labeled range controls with visible values.
+12. All four result layouts work at desktop and mobile widths; mobile gallery remains readable without horizontal scrolling.
+13. Results-focus mode expands the result workspace and can be exited using an in-page action.
+14. Each result has a dedicated hash-addressable detail view that restores through refresh/history within the same local browser session and handles missing IDs gracefully.
 
 ## Decisions captured
 
@@ -140,3 +161,5 @@ Add a README covering:
 - Deployment: static Vercel connected to the private repository; no backend and no required build step.
 - PWA: installable, offline app shell; searches require connectivity to trace.moe.
 - Test runner: Bun, matching the available development environment.
+- Input model: segmented radios for discrete settings and range/toggle controls for numeric settings.
+- Results: four responsive layouts, full-width focus mode, and per-item hash-routed detail views using locally stored session records.

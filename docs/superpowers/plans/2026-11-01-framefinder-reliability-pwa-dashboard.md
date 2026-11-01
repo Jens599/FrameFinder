@@ -35,6 +35,7 @@
 - `src/images/compress.js` — bounded image decode and compression for upload.
 - `src/storage/session-store.js` — versioned IndexedDB schema and session CRUD/preferences.
 - `src/results/export.js` — clipboard data and safe CSV serialization/download.
+- `src/results/navigation.js` — hash route parsing/generation and adjacent result navigation.
 - `manifest.webmanifest`, `sw.js`, `icons/` — install metadata, relative-scope app-shell caching, and local icons.
 - `tests/` — Bun tests for pure modules and storage/search behaviors.
 - `package.json`, `bun.lock` — development test command and test-only IndexedDB shim dependency; no application build scripts.
@@ -74,6 +75,14 @@ createSessionStore({ indexedDBImpl = globalThis.indexedDB })
 ```
 
 `load()` returns `{ items, preferences, interruptedIds }`. Store transactions should be awaited before reporting durable success; callers catch quota/unavailable errors and continue in memory with a persistent visible warning.
+
+Result navigation contract:
+
+```js
+parseResultHash(hash) -> itemId | null
+resultHash(itemId) -> `#result/${encodeURIComponent(itemId)}`
+adjacentResultId(items, currentId, direction) -> itemId | null
+```
 
 ---
 
@@ -166,16 +175,25 @@ createSessionStore({ indexedDBImpl = globalThis.indexedDB })
 - Modify: `src/app.js`
 - Modify: `src/results/export.js`
 - Create: `tests/app-state.test.js`
+- Create: `src/results/navigation.js`
+- Create: `tests/navigation.test.js`
+- Create: `tests/settings.test.js`
 
-- [ ] Add semantic dashboard markup: desktop setup panel and results workspace; compact mobile setup panel; upload picker/drop target with paste hint; batch action/status area; expandable settings; result list/grid; storage/offline/live status; clear-session confirmation; per-item remove/retry controls.
-- [ ] Implement CSS responsive states: wide two-column dashboard; at mobile breakpoint stack into one column; preserve minimum 44px touch targets; keep advanced options collapsible; support reduced motion and visible focus.
+- [ ] Replace all `<select>` controls with accessible native radio groups rendered as segmented controls for candidate count, candidate mode, result preference, and four result layouts. Keep selected state visually obvious and persist the checked value.
+- [ ] Replace numeric setting dropdowns with labeled native range controls and live `<output>` values: parallel workers 1–4 step 1; request spacing 2500–10000 ms step 2500; upload target stops 512 KB, 1 MB, 2 MB, 4 MB; max dimension 960–1600 px step 320; adult threshold 80–90% step 5% plus a “No threshold” checkbox that disables the range while preserving its selected value.
+- [ ] Add semantic dashboard markup: desktop setup panel and results workspace; compact mobile setup panel; upload picker/drop target with paste hint; batch action/status area; expandable settings; result list, mobile gallery, compact rows, and poster cards; storage/offline/live status; results-focus toggle; clear-session confirmation; per-item remove/retry controls.
+- [ ] Build a dedicated detail view for each screenshot result. Clicking a card navigates to `#result/<encoded-id>`, showing a large local screenshot, all candidates, per-title copy, and previous/next item links; the view provides a back-to-results action.
+- [ ] Synchronize hash navigation with `hashchange` and browser history. Restore the item after IndexedDB completes on refresh; display an actionable missing-item state when the ID is unknown or the local session has been cleared.
+- [ ] Add a results-focus toggle that hides setup and expands results to full content width without entering browser Fullscreen mode; offer a visible exit/return-to-setup control.
+- [ ] Implement CSS responsive states: wide two-column dashboard; at mobile breakpoint stack into one column; implement a mobile-specific readable two-column gallery and single-column detail view; preserve minimum 44px touch targets; keep advanced options collapsible; support reduced motion and visible focus.
 - [ ] Implement app state initialization: load IndexedDB before first render; restore preferences; recreate object URLs from stored Blobs; mark restored `interrupted` records retryable; render a storage warning if load fails.
 - [ ] Implement add/remove/clear operations for picker, drop, and clipboard images: validate and dedupe; create object URLs; persist records; revoke URLs on remove, clear, and `pagehide`; retain current in-memory session when persistence writes fail.
 - [ ] Wire search workers to `searchImage`; persist each state/result transition; make stop abort active requests and leave active/unstarted records in retryable stopped/interrupted states; prevent new selection while unsafe transitions are active.
 - [ ] Keep controls operable by keyboard, use labels and `aria-live` status messages without announcing every progress tick, and provide text alternatives for screenshot previews.
 - [ ] Implement accessible copy/export controls using `src/results/export.js`; copy visible titles and all returned titles; include all matches in CSV and sanitize user-controlled spreadsheet values.
-- [ ] Add app-state tests for restored item cleanup, remove/clear cleanup, storage failure retaining memory state, and interrupted search transition.
-- [ ] Run `bun test` and manually verify selection, search/stop/retry, copy, CSV, reload, removal, and clear flows.
+- [ ] Implement the four result layouts without dropping result actions or metadata; use CSS classes on the results root and keep the selected layout in persisted preferences.
+- [ ] Add app-state tests for restored item cleanup, remove/clear cleanup, storage failure retaining memory state, and interrupted search transition; add navigation tests for hash parsing, encoded IDs, missing IDs, and disabled previous/next boundaries; add control tests for radio persistence and range/output value mappings.
+- [ ] Run `bun test` and manually verify picker/drop/paste, all settings controls, search/stop/retry, copy/CSV, each layout at desktop/mobile widths, focus mode, result detail, browser back/forward/refresh, removal, and clear flows.
 
 ### Task 6: Add Vercel-compatible PWA and offline shell
 
@@ -191,7 +209,7 @@ createSessionStore({ indexedDBImpl = globalThis.indexedDB })
 - [ ] Add manifest metadata with app name, short name, standalone display, colors, and relative local icon paths.
 - [ ] Create valid 192px and 512px local PNG icons matching the refined FrameFinder brand; generate deterministic PNGs with a small Python standard-library script using `struct` and `zlib` so no image package or build dependency is required.
 - [ ] Add manifest/theme links and register service worker using `new URL("./sw.js", import.meta.url)` and a scope derived from the app's current directory URL, not `/`.
-- [ ] Implement versioned precache for `./`, `./index.html`, `./styles.css`, all imported `src/` modules, manifest, and local icons; use network-first navigation fallback limited to the app shell.
+- [ ] Implement versioned precache for `./`, `./index.html`, `./styles.css`, all imported `src/` modules including `src/results/navigation.js`, manifest, and local icons; use network-first navigation fallback limited to the app shell.
 - [ ] Explicitly bypass non-GET requests and external origins; never cache `/search` POST calls or external trace.moe results as authoritative data.
 - [ ] Communicate offline status and explain that stored sessions can be viewed offline but searching requires connectivity.
 - [ ] Test service worker precache path construction for local and Vercel root deployments and assert search POST bypass behavior; manually test reload offline and update activation in a browser.
@@ -218,5 +236,6 @@ createSessionStore({ indexedDBImpl = globalThis.indexedDB })
 - Search pacing, cooldown, cancellation, retries, payload parsing: Tasks 2–3 and 5.
 - XSS-safe result output, preview URL validation, CSV spreadsheet safety: Tasks 2 and 5.
 - PWA, offline app shell, no API POST cache, Vercel root/preview URLs: Task 6.
+- Segmented controls/sliders, four result layouts, focus mode, hash-based result detail and history recovery: Task 5.
 - Automated coverage and local/Vercel docs/manual browser accessibility validation: Tasks 1–7.
 - No placeholder steps or inconsistent shared interfaces found.

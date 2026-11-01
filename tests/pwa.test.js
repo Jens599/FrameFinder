@@ -24,6 +24,8 @@ describe('PWA shell configuration', () => {
     expect(urls).toHaveLength(SHELL_FILES.length);
     expect(urls.every(url => url.startsWith(expectedBase))).toBe(true);
     expect(urls).toContain(`${expectedBase}src/app.js`);
+    expect(urls).toContain(`${expectedBase}src/settings.js`);
+    expect(urls).toContain(`${expectedBase}src/results/navigation.js`);
     expect(cacheName()).toMatch(/^framefinder-shell-/);
   });
 

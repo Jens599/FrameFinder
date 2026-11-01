@@ -15,6 +15,10 @@ Run these checks in a current desktop browser and at least one mobile browser/de
 - [ ] At desktop width, confirm setup and results remain readable together and controls do not overlap or clip.
 - [ ] At narrow mobile width and in portrait/landscape, confirm the layout stacks cleanly, text remains legible, and no horizontal scrolling is needed.
 - [ ] Confirm touch targets are comfortable and upload, settings, progress, results, and actions remain usable on a touch screen.
+- [ ] Confirm no setting uses a dropdown; radio segments retain selection, ranges update their value labels, and the “No adult threshold” toggle disables/restores the chosen threshold.
+- [ ] Switch through Detailed list, Mobile-first gallery, Compact rows, and Poster cards; confirm metadata and actions remain available. At 390px verify gallery shows two readable columns without horizontal scrolling.
+- [ ] Enter results-focus mode and exit using its visible control; verify setup hides and the results workspace expands.
+- [ ] Open a screenshot result, inspect its full candidate details, then use previous/next and back/forward; refresh the detail hash and confirm restoration. Verify boundary navigation disables and a removed/missing ID offers return to results.
 - [ ] Verify the file picker and drag/drop where supported; test valid JPEG, PNG, and WebP files plus unsupported files.
 - [ ] Copy a JPEG, PNG, or WebP image and paste into the app; confirm it is added and deduplicated normally. Paste ordinary text and confirm the browser handles it without interruption.
 

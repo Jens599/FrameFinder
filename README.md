@@ -1,6 +1,6 @@
 # FrameFinder
 
-FrameFinder is a static, browser-based anime scene search desk. Select, drop, or paste screenshots, search them through trace.moe, and review candidate titles, episodes, timestamps, and similarity scores. It uses native HTML, CSS, and JavaScript modules; there is no application build step or FrameFinder backend.
+FrameFinder is a static, browser-based anime scene search desk. Select, drop, or paste screenshots, search them through trace.moe, and review candidate titles, episodes, timestamps, and similarity scores. Adjust preferences with segmented controls and sliders, choose among four responsive result layouts, or open a dedicated detail view for a frame. It uses native HTML, CSS, and JavaScript modules; there is no application build step or FrameFinder backend.
 
 ## Run locally
 

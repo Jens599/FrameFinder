@@ -16,7 +16,7 @@ Open the local URL printed by `bunx serve`. A local static server is needed for 
 
 ## Deploy to Vercel
 
-The Vercel project is connected to the owner's **private GitHub repository** and is configured to deploy when changes are pushed to its production branch. The production URL will be added here and to the GitHub repository homepage after the first deployment URL is shared.
+The Vercel project is connected to the owner's **private GitHub repository** and deploys changes pushed to its production branch. The production site is [framefinder-kappa.vercel.app](https://framefinder-kappa.vercel.app/); the GitHub repository homepage points to the same URL.
 
 If recreating the Vercel integration, choose **Add New → Project**, connect the GitHub account, and import the private FrameFinder repository. Confirm the production branch and configure the project as a static site:
 

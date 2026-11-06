@@ -1,9 +1,9 @@
 export const CACHE_PREFIX = 'framefinder-shell-';
-export const CACHE_VERSION = 'v1';
+export const CACHE_VERSION = 'v2';
 
 export const SHELL_FILES = [
   './', './index.html', './styles.css', './manifest.webmanifest',
-  './icons/icon-192.png', './icons/icon-512.png',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/logo-film-character.svg',
   './src/app.js', './src/pwa.js',
   './src/storage/session-store.js', './src/results/export.js', './src/results/navigation.js',
   './src/settings.js',

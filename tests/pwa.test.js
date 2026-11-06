@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
-import { cacheName, resolveShellUrls, shouldHandleRequest, SHELL_FILES } from '../src/pwa.js';
+import { CACHE_VERSION, cacheName, resolveShellUrls, shouldHandleRequest, SHELL_FILES } from '../src/pwa.js';
 
 describe('PWA shell configuration', () => {
   test('manifest is installable and uses relative local icons at required sizes', async () => {
@@ -13,6 +13,10 @@ describe('PWA shell configuration', () => {
       ['./icons/icon-192.png', '192x192', 'image/png'],
       ['./icons/icon-512.png', '512x512', 'image/png'],
     ]);
+    const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+    expect(html).toContain('rel="icon" type="image/svg+xml" href="./icons/logo-film-character.svg"');
+    expect(html).toContain('<img class="mark" src="./icons/logo-film-character.svg" alt="" aria-hidden="true">');
+    expect(html).not.toContain('<span class="mark">F</span>');
   });
 
   test.each([
@@ -26,6 +30,10 @@ describe('PWA shell configuration', () => {
     expect(urls).toContain(`${expectedBase}src/app.js`);
     expect(urls).toContain(`${expectedBase}src/settings.js`);
     expect(urls).toContain(`${expectedBase}src/results/navigation.js`);
+    expect(SHELL_FILES).toContain('./icons/logo-film-character.svg');
+    expect(SHELL_FILES).toContain('./icons/icon-192.png');
+    expect(SHELL_FILES).toContain('./icons/icon-512.png');
+    expect(CACHE_VERSION).toBe('v2');
     expect(cacheName()).toMatch(/^framefinder-shell-/);
   });
 

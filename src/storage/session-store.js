@@ -86,9 +86,10 @@ export function createSessionStore({ indexedDBImpl = globalThis.indexedDB } = {}
           requestResult(transaction.objectStore("preferences").getAll()),
         ]);
         const itemsStore = transaction.objectStore("items");
-        const interruptedIds = records.filter((record) => record.state === "searching").map(({ id }) => id);
+        const transientStates = new Set(["preparing", "prepared", "searching"]);
+        const interruptedIds = records.filter((record) => transientStates.has(record.state)).map(({ id }) => id);
         const items = records.map((record) => {
-          if (record.state !== "searching") return record;
+          if (!transientStates.has(record.state)) return record;
           return { ...record, state: "interrupted" };
         });
         await Promise.all(interruptedIds.map((id) =>

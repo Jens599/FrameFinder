@@ -50,14 +50,18 @@ describe("createSessionStore", () => {
     database.close();
   });
 
-  test("converts searching records to interrupted and preserves completed matches", async () => {
+  test("converts transient pipeline records to interrupted and preserves completed matches", async () => {
     const matches = [{ title: "Finished" }];
-    await store.saveItem({ id: "active", state: "searching", blob: new Blob(["a"]) });
+    await store.saveItem({ id: "preparing", state: "preparing", blob: new Blob(["a"]) });
+    await store.saveItem({ id: "prepared", state: "prepared", blob: new Blob(["b"]) });
+    await store.saveItem({ id: "searching", state: "searching", blob: new Blob(["c"]) });
     await store.saveItem({ id: "done", state: "done", matches, blob: new Blob(["b"]) });
 
     const loaded = await store.load();
-    expect(loaded.interruptedIds).toEqual(["active"]);
-    expect(loaded.items.find(({ id }) => id === "active").state).toBe("interrupted");
+    expect(loaded.interruptedIds).toEqual(["prepared", "preparing", "searching"]);
+    for (const id of loaded.interruptedIds) {
+      expect(loaded.items.find(item => item.id === id).state).toBe("interrupted");
+    }
     expect(loaded.items.find(({ id }) => id === "done")).toMatchObject({ state: "done", matches });
     expect(loaded.items.find(({ id }) => id === "done").blob).toBeDefined();
     expect((await store.load()).interruptedIds).toEqual([]);

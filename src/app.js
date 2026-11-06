@@ -1,6 +1,7 @@
 import { createSessionStore } from './storage/session-store.js';
 import { createScheduler } from './search/scheduler.js';
-import { searchImage } from './search/client.js';
+import { searchPreparedImage } from './search/client.js';
+import { runSearchPipeline } from './search/pipeline.js';
 import { compressImage } from './images/compress.js';
 import { isAcceptedImage, fingerprint, findDuplicate, imagesFromClipboard } from './images/files.js';
 import { orderMatches } from './search/normalize.js';
@@ -46,7 +47,8 @@ export function initializeApp({ documentRef = globalThis.document, windowRef = g
   const settingValue = id => d.querySelector(`input[type="radio"][name="${id}"]:checked`)?.value ?? $(id)?.value;
   const store = createSessionStore();
   const app = createAppState({ store, onStorageFailure: message => { $('storage-warning').hidden = false; $('storage-warning').textContent = message; } });
-  let running = false, adding = false, restoring = true, scheduler, controllers = new Set();
+  let running = false, adding = false, restoring = true, scheduler, runController = null;
+  let pipelineProgress = { preparation: 0, search: 0, total: 0 };
   let focusResults = false, lastRoute = null, focusBeforeDetail = false;
   const toast = message => { $('toast').textContent = message; $('toast').classList.add('show'); setTimeout(() => $('toast').classList.remove('show'), 2400); };
   const prefs = ['candidates','viewmode','matchmode','nsfw','adultmin','noAdultThreshold','parallel','spacing','maxupload','maxdimension'];
@@ -72,9 +74,16 @@ export function initializeApp({ documentRef = globalThis.document, windowRef = g
     const items = app.state.items;
     const completed=items.filter(i=>['done','error','stopped'].includes(i.state)).length;
     $('done').textContent=String(items.filter(i=>i.state==='done').length); $('found').textContent=String(items.filter(i=>i.matches?.length).length);
-    $('active').textContent=String(items.filter(i=>i.state==='searching').length); $('queued').textContent=String(items.filter(i=>i.state==='ready').length);
+    $('active').textContent=String(items.filter(i=>i.state==='searching').length); $('queued').textContent=String(items.filter(i=>['ready','preparing','prepared'].includes(i.state)).length);
     const cooldownMs=scheduler?.cooldownRemaining?.()||0; $('cooldown').textContent=cooldownMs?`${Math.ceil(cooldownMs/1000)}s`:'—';
-    $('overalllabel').textContent=`${completed}/${items.length} processed`; $('bar').style.width=`${items.length?100*completed/items.length:0}%`;
+    const prepPercent=pipelineProgress.total?Math.round(100*pipelineProgress.preparation/pipelineProgress.total):0;
+    const searchPercent=pipelineProgress.total?Math.round(100*pipelineProgress.search/pipelineProgress.total):0;
+    $('prepare-progress-label').textContent=`Preparation ${pipelineProgress.preparation}/${pipelineProgress.total}`;
+    $('prepare-progress-bar').style.width=`${prepPercent}%`;
+    $('prepare-progress-bar').parentElement.setAttribute('aria-valuenow',String(prepPercent));
+    $('search-progress-label').textContent=`API queue ${pipelineProgress.search}/${pipelineProgress.total}`;
+    $('bar').style.width=`${searchPercent}%`;
+    $('bar').parentElement.setAttribute('aria-valuenow',String(searchPercent));
     if (!items.length) root.append(text('div','empty','Select screenshots to build a frame-by-frame search session.'));
     items.forEach((item, index) => {
       const card = text('article','result'); card.dataset.itemId = item.id;
@@ -83,7 +92,7 @@ export function initializeApp({ documentRef = globalThis.document, windowRef = g
       const img = d.createElement('img'); img.className='thumb'; img.src=item.url; img.alt='Screenshot preview'; link.append(img);
       const body=text('div','result-body'); body.append(text('div','filename',item.name));
        const matches=orderMatches(item.matches||[],{mode:settingValue('nsfw'),unique:settingValue('matchmode')==='unique',adultThreshold:threshold()});
-      body.append(text('h3', '', matches[0]?.title || ({searching:'Searching frame…',error:'Search failed',stopped:'Search stopped'}[item.state] || 'Ready to search')));
+       body.append(text('h3', '', matches[0]?.title || ({preparing:'Preparing image…',prepared:'Prepared · waiting to search',searching:'Searching frame…',error:'Search failed',stopped:'Search stopped'}[item.state] || 'Ready to search')));
       if (matches.length) {
        body.append(text('p','subtle',`${matches.length} candidates returned · showing ${Math.min(matches.length,Number(settingValue('candidates')))}`));
          const list=text('div','alternates'); matches.slice(0,Number(settingValue('candidates'))).forEach((match, rank) => {
@@ -131,36 +140,47 @@ export function initializeApp({ documentRef = globalThis.document, windowRef = g
   async function addFiles(files,{pasted=false}={}){if(running||adding||restoring)return;adding=true;render();let added=0, skipped=0;for(const file of files){if(!isAcceptedImage(file)){skipped++;continue}try{if(await findDuplicate(file,app.state.items)){skipped++;continue}const id=globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random()}`;const extension={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[file.type]||'img';const name=file.name||`${pasted?'Pasted frame':'Screenshot'} ${app.state.items.length+1}.${extension}`;const item={id,file,blob:file,name,type:file.type,size:file.size,hash:await fingerprint(file),url:URL.createObjectURL(file),state:'ready',matches:[],message:'Ready'};app.state.items.push(item);await app.save(item);added++}catch{skipped++}}adding=false;render();toast(`${added} added · ${skipped} skipped`)}
   async function run(target=app.state.items.filter(i=>['ready','error','stopped'].includes(i.state))){
     if(running||adding||restoring||w.navigator?.onLine===false||!target.length)return;
-    running=true;controllers.stopped=false;
+    running=true;
+    const controller = new AbortController();
+    runController = controller;
+    pipelineProgress = { preparation: 0, search: 0, total: target.length };
     if(!scheduler)scheduler=createScheduler({spacingMs:Number($('spacing').value)});
     scheduler.resume();scheduler.setSpacing(Number($('spacing').value));
+    const workerCount=Number($('parallel').value);
+    const maxDimension=Number($('maxdimension').value);
+    const maxBytes=uploadLimitAt($('maxupload').value);
     const started=Date.now();$('activity').textContent=`Searching ${target.length} frame${target.length===1?'':'s'}…`;render();
     const ticker=setInterval(()=>{
       const cooldownMs=scheduler.cooldownRemaining();$('cooldown').textContent=cooldownMs?`${Math.ceil(cooldownMs/1000)}s`:'—';
       $('elapsed').textContent=`${Math.floor((Date.now()-started)/1000)}s`;
     },500);
-    let cursor=0;
-    const worker=async()=>{while(cursor<target.length&&!controllers.stopped){
-      const item=target[cursor++];item.state='searching';item.message='Preparing image…';await app.save(item);render();
-      const ctrl=new AbortController();controllers.add(ctrl);
-      try{
-         const result=await searchImage(item.blob,{scheduler,signal:ctrl.signal,compress:(blob,{signal}={})=>compressImage(blob,{documentRef:d,maxDimension:Number($('maxdimension').value),maxBytes:uploadLimitAt($('maxupload').value),signal})});
-        item.matches=result.matches;item.state='done';item.message=`${result.matches.length} matches · upload ${Math.round(result.uploadBytes/1024)} KB`;
-      }catch(error){item.state=error.name==='AbortError'?'stopped':'error';item.message=error.message}
-      finally{controllers.delete(ctrl);await app.save(item);render()}
-    }};
-    try{await Promise.all(Array.from({length:Math.min(Number($('parallel').value),target.length)},worker));}
+    let pipelineError;
+    try{
+      await runSearchPipeline(target,{
+        workerCount,
+        signal:controller.signal,
+        prepare:(item,{signal})=>compressImage(item.blob??item.file,{documentRef:d,maxDimension,maxBytes,signal}),
+        search:(item,blob,{signal})=>searchPreparedImage(blob,{scheduler,signal}),
+        onState:async(item,state,message)=>{item.state=state;item.message=message;await app.save(item);render()},
+        onResult:(item,result)=>{item.matches=result.matches;item.message=`${result.matches.length} matches · upload ${Math.round(result.uploadBytes/1024)} KB`},
+        onPrepareSettled:()=>{pipelineProgress.preparation+=1;render()},
+        onSearchSettled:()=>{pipelineProgress.search+=1;render()},
+      });
+    }catch(error){pipelineError=error}
     finally{
       clearInterval(ticker);running=false;
+      runController=null;
       const matched=target.filter(item=>item.state==='done').length;
       const retryable=target.filter(item=>['error','stopped','interrupted'].includes(item.state)).length;
-      $('activity').textContent=controllers.stopped
+      $('activity').textContent=controller.signal.aborted
         ? `Search stopped. ${matched} matched; unfinished frames can be retried.`
-        : `Search finished. ${matched} of ${target.length} frames matched${retryable?`; ${retryable} can be retried`:''}.`;
-      render();toast(controllers.stopped?'Search stopped.':'Search complete.');
+        : pipelineError
+          ? `Search ended unexpectedly: ${pipelineError.message}`
+          : `Search finished. ${matched} of ${target.length} frames matched${retryable?`; ${retryable} can be retried`:''}.`;
+      render();toast(controller.signal.aborted?'Search stopped.':pipelineError?'Search failed.':'Search complete.');
     }
   }
-  $('search').onclick=()=>run(); $('stop').onclick=()=>{controllers.stopped=true;scheduler?.stop();controllers.forEach(c=>c.abort());app.state.items.filter(i=>i.state==='ready').forEach(i=>{i.state='stopped';i.message='Stopped · retry available';app.save(i)});$('activity').textContent='Stopping search…';render()};
+  $('search').onclick=()=>run(); $('stop').onclick=()=>{if(!runController)return;runController.abort();scheduler?.stop();$('activity').textContent='Stopping search…';render()};
   $('focus-results').onclick=()=>{focusResults=!focusResults;render();(focusResults?$('results-heading'):$('search')).focus()};
      $('clear').onclick=async()=>{if(running||adding||restoring)return;if(w.confirm('Clear this session, including saved screenshots and preferences?')){const cleared=await app.clear();if(cleared){const defaults={candidates:'3',viewmode:'list',matchmode:'scenes',nsfw:'similarity',adultmin:'0.85',parallel:'1',spacing:'10000',maxupload:'1',maxdimension:'1280'};for(const id of prefs){if(id==='noAdultThreshold'){$(id).checked=false;continue}const el=$(id);if(el.type==='radio')d.querySelector(`input[name="${id}"][value="${defaults[id]}"]`).checked=true;else el.value=defaults[id]}updateSettingOutputs()}render()}};
    $('copyall').onclick=()=>copy([...new Set(app.state.items.flatMap(i=>orderMatches(i.matches||[],{mode:settingValue('nsfw'),unique:settingValue('matchmode')==='unique',adultThreshold:threshold()}).slice(0,Number(settingValue('candidates'))).map(m=>m.title)))].join('\n'));
@@ -183,7 +203,7 @@ export function initializeApp({ documentRef = globalThis.document, windowRef = g
     };
     windowRef.addEventListener('hashchange',handleHashChange);
    if(w.navigator?.serviceWorker){const appBase=new URL('./',w.location.href);w.navigator.serviceWorker.register(new URL('./sw.js',appBase),{scope:appBase.href,type:'module'}).catch(()=>{});}
-   windowRef.addEventListener('pagehide',()=>{scheduler?.stop();app.state.items.forEach(i=>URL.revokeObjectURL(i.url));store.close()});
+  windowRef.addEventListener('pagehide',()=>{runController?.abort();scheduler?.stop();app.state.items.forEach(i=>URL.revokeObjectURL(i.url));store.close()});
    const settings = d.querySelector('.settings');
    const mobile = w.matchMedia?.('(max-width: 700px)');
    if (settings && mobile?.matches) settings.open = false;

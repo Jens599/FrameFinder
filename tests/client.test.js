@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { searchImage } from '../src/search/client.js';
+import { searchImage, searchPreparedImage } from '../src/search/client.js';
 
 describe('searchImage', () => {
   const schedulerFor = response => ({ search: async () => response });
@@ -14,6 +14,19 @@ describe('searchImage', () => {
     });
     expect(result.uploadBytes).toBe(upload.size);
     expect(result.matches[0]).toMatchObject({ title: 'Example', anilistId: 7, similarity: 0.9 });
+  });
+
+  test('searches an already-prepared Blob without another compression pass', async () => {
+    const upload = new Blob(['prepared image']);
+    let received;
+    const payload = { result: [{ anilist: { id: 9, title: { english: 'Prepared' } }, similarity: 0.91 }] };
+    const result = await searchPreparedImage(upload, {
+      scheduler: { search: async blob => { received = blob; return new Response(JSON.stringify(payload)); } },
+      endpoint: '/search',
+    });
+    expect(received).toBe(upload);
+    expect(result.uploadBytes).toBe(upload.size);
+    expect(result.matches[0]).toMatchObject({ title: 'Prepared', anilistId: 9, similarity: 0.91 });
   });
 
   test('surfaces ordinary 4xx and 429 responses without client-side retries', async () => {
@@ -40,6 +53,19 @@ describe('searchImage', () => {
     const pending = searchImage(new Blob(['x']), { scheduler, signal: controller.signal });
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  test('propagates cancellation and timeouts for prepared images', async () => {
+    const controller = new AbortController();
+    const scheduler = { search: (_blob, { signal }) => new Promise((_, reject) => {
+      signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+    }) };
+    const pending = searchPreparedImage(new Blob(['ready']), { scheduler, signal: controller.signal });
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+
+    await expect(searchPreparedImage(new Blob(['ready']), { scheduler, timeoutMs: 5 }))
+      .rejects.toThrow('timed out');
   });
 
   test('propagates stop signals to image preparation before any API request', async () => {

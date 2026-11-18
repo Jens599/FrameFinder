@@ -96,3 +96,45 @@ input:disabled{opacity:.55;cursor:not-allowed}
   .results.gallery .thumb{width:100%;height:auto;aspect-ratio:4/3}
 }
 @media(max-width:940px){.workspace{grid-template-columns:minmax(0,1fr)}}
+
+/* Keep mobile batch controls in reach while the session grows. */
+@media(max-width:600px){
+  .shell{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+  .setup>.actions{
+    position:fixed;
+    z-index:10;
+    inset:auto 12px calc(8px + env(safe-area-inset-bottom));
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+    gap:8px;
+    margin:0 auto;
+    max-width:calc(1480px - 24px);
+    padding:8px;
+    border:1px solid var(--line);
+    border-radius:10px;
+    background:color-mix(in srgb,var(--panel) 94%,transparent);
+    box-shadow:0 8px 28px #050914b8;
+    backdrop-filter:blur(12px);
+  }
+  .setup>.actions>.primary{min-width:0;white-space:nowrap}
+  .btn.small{min-height:44px}
+  .results .empty{min-height:150px}
+  .results.list .candidate{
+    display:grid;
+    grid-template-columns:55px minmax(0,1fr);
+    align-items:start;
+  }
+  .results.list .candidate .preview,
+  .results.list .candidate .preview-placeholder{width:55px;height:40px}
+  .results.list .candidate .btn{grid-column:2;justify-self:start;margin:0}
+  .results.gallery{column-count:2;column-width:auto}
+  .results.gallery .result{margin-bottom:8px}
+  .results.gallery .compact-more{margin-top:6px}
+  .results.gallery .compact-more>summary{min-height:44px}
+  .toast{bottom:calc(22px + env(safe-area-inset-bottom))}
+}
+@media(max-width:360px){
+  .setup>.actions{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:5px;padding:6px}
+  .setup>.actions .btn{padding-inline:7px;font-size:12px}
+  .results.gallery{column-count:1}
+}

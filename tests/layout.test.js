@@ -10,10 +10,19 @@ describe('responsive layout rules', () => {
     expect(css).toContain('.result{grid-template-columns:18px minmax(4rem,7rem) minmax(0,1fr)}');
   });
 
-  test('packs variable-height gallery cards without dense visual reordering', async () => {
+  test('uses a responsive masonry gallery with stable mobile columns', async () => {
     const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
     expect(css).toContain('.results.gallery{display:block;column-width:18rem;column-gap:10px}');
     expect(css).toContain('.results.gallery .result{break-inside:avoid;width:100%;margin:0 0 10px}');
+    expect(css).toContain('.results.gallery{column-count:2;column-width:auto}');
+    expect(css).toContain('.results.gallery{column-count:1}');
     expect(css).not.toContain('grid-auto-flow:dense');
+  });
+
+  test('keeps mobile actions reachable and touch targets comfortable', async () => {
+    const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+    expect(css).toContain('.setup>.actions{');
+    expect(css).toContain('.btn.small{min-height:44px}');
+    expect(css).toContain('env(safe-area-inset-bottom)');
   });
 });

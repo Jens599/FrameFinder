@@ -101,7 +101,7 @@ export function initializeApp({ documentRef = globalThis.document, windowRef = g
           const details=text('div','candidate-main'); details.append(text('div','candidate-title',`${rank+1}. ${match.title}`)); details.append(text('div','meta',`Ep ${match.episode ?? '—'} · ${match.seconds == null ? '—' : `${Math.floor(match.seconds/60)}:${String(Math.floor(match.seconds%60)).padStart(2,'0')}`} · ${(match.similarity*100).toFixed(1)}%`)); row.append(details);
           const copy=text('button','btn small','Copy title'); copy.type='button'; copy.dataset.copy=match.title; row.append(copy); list.append(row);
         });
-        if(settingValue('viewmode')==='compact'){const more=text('details','compact-more');more.append(text('summary','',`Show ${Math.min(matches.length,Number(settingValue('candidates')))} matches`),list);body.append(more)}else body.append(list);
+        if(['compact','gallery'].includes(settingValue('viewmode'))){const more=text('details','compact-more');more.append(text('summary','',`Show ${Math.min(matches.length,Number(settingValue('candidates')))} matches`),list);body.append(more)}else body.append(list);
       }
       const foot=text('div','resultfoot'); foot.append(text('span',`status ${item.state==='done'?'ok':item.state==='error'?'error':''}`,item.message||item.state));
       const retry=text('button','btn small ghost','Retry'); retry.dataset.retry=item.id; retry.disabled=running||restoring||w.navigator?.onLine===false; foot.append(retry);
@@ -129,10 +129,10 @@ export function initializeApp({ documentRef = globalThis.document, windowRef = g
     } else d.title='FrameFinder — Scene search desk';
     const offline = w.navigator?.onLine === false;
     $('search').disabled=running||adding||restoring||offline||!items.some(i=>['ready','error','stopped'].includes(i.state)); $('stop').disabled=!running;
-    $('pick').disabled=running||adding||restoring; $('clear').disabled=running||adding||restoring||!items.length; $('copyall').disabled=!items.some(i=>i.matches?.length); $('copyreturned').disabled=$('copyall').disabled; $('csv').disabled=!items.length;
+    $('pick').disabled=running||adding||restoring; $('clear').disabled=running||adding||restoring||!items.length; $('copyall').disabled=!items.some(i=>i.matches?.length); $('copyreturned').disabled=$('copyall').disabled; $('copy-separate').disabled=$('copyall').disabled; $('csv').disabled=!items.length;
   }
   function persistPrefs(){const values=Object.fromEntries(prefs.map(id=>[id,id==='noAdultThreshold'?$(id).checked:id==='maxupload'?uploadLimitAt($(id).value):settingValue(id)])); app.preferences(values); render();}
-  async function copy(value){try{await w.navigator.clipboard.writeText(value);toast('Copied to clipboard.')}catch{toast('Clipboard access is unavailable here.')}}
+  async function copy(value,message='Copied to clipboard.'){try{await w.navigator.clipboard.writeText(value);toast(message);return true}catch{toast('Clipboard access is unavailable here.');return false}}
   $('results').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.copy)copy(b.dataset.copy);if(b.dataset.remove){const id=b.dataset.remove;const removed=await app.remove(app.state.items.find(i=>i.id===id));if(removed&&parseResultHash(w.location.hash)===id)w.location.hash='#';else render()}if(b.dataset.retry){const i=app.state.items.find(x=>x.id===b.dataset.retry);if(i){i.state='ready';i.matches=[];await run([i])}}});
   $('pick').onclick=()=> $('files').click(); $('files').onchange=e=>{addFiles(e.target.files);e.target.value=''};
   const drop=$('drop'); drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag')}); drop.addEventListener('dragleave',()=>drop.classList.remove('drag')); drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');addFiles(e.dataTransfer.files)});
@@ -184,7 +184,19 @@ export function initializeApp({ documentRef = globalThis.document, windowRef = g
   $('focus-results').onclick=()=>{focusResults=!focusResults;render();(focusResults?$('results-heading'):$('search')).focus()};
      $('clear').onclick=async()=>{if(running||adding||restoring)return;if(w.confirm('Clear this session, including saved screenshots and preferences?')){const cleared=await app.clear();if(cleared){const defaults={candidates:'3',viewmode:'list',matchmode:'scenes',nsfw:'similarity',adultmin:'0.85',parallel:'1',spacing:'10000',maxupload:'1',maxdimension:'1280'};for(const id of prefs){if(id==='noAdultThreshold'){$(id).checked=false;continue}const el=$(id);if(el.type==='radio')d.querySelector(`input[name="${id}"][value="${defaults[id]}"]`).checked=true;else el.value=defaults[id]}updateSettingOutputs()}render()}};
    $('copyall').onclick=()=>copy([...new Set(app.state.items.flatMap(i=>orderMatches(i.matches||[],{mode:settingValue('nsfw'),unique:settingValue('matchmode')==='unique',adultThreshold:threshold()}).slice(0,Number(settingValue('candidates'))).map(m=>m.title)))].join('\n'));
-  $('copyreturned').onclick=()=>copy([...new Set(app.state.items.flatMap(i=>(i.matches||[]).map(m=>m.title)))].join('\n'));
+   $('copyreturned').onclick=()=>copy([...new Set(app.state.items.flatMap(i=>(i.matches||[]).map(m=>m.title)))].join('\n'));
+   $('copy-separate').onclick=async()=>{
+     const titles=[...new Set(app.state.items.flatMap(item=>(item.matches||[]).map(match=>match.title)))];
+     if(!titles.length)return;
+     try{
+       if(!w.navigator.clipboard?.write||!w.ClipboardItem)throw new Error('Multiple clipboard items are unavailable');
+       await w.navigator.clipboard.write(titles.map(title=>new w.ClipboardItem({'text/plain':new Blob([title],{type:'text/plain'})})));
+       toast(`Copied ${titles.length} titles as separate clipboard items.`);
+     }catch{
+       try{await w.navigator.clipboard.writeText(titles.join('\n'));toast('Separate clipboard items are unavailable; copied one title per line.')}
+       catch{toast('Clipboard access is unavailable here.')}
+     }
+   };
    $('csv').onclick=()=>{const rows=[['Filename','API rank','Anime title','AniList ID','Episode','Timestamp seconds','Similarity %','Adult','Status']];app.state.items.forEach(i=>(i.matches?.length?i.matches:[{}]).forEach((m,n)=>rows.push([i.name,n+1,m.title||'',m.anilistId||'',m.episode||'',m.seconds??'',m.similarity==null?'':(m.similarity*100).toFixed(1),m.adult==null?'Unknown':m.adult?'Adult':'Not adult',i.message])));const url=URL.createObjectURL(new Blob([serializeCSV(rows)],{type:'text/csv;charset=utf-8'}));const a=d.createElement('a');a.href=url;a.download='framefinder-results.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
    prefs.forEach(id=>{if(id==='noAdultThreshold')$(id).addEventListener('change',()=>{updateSettingOutputs();persistPrefs()});else if(['candidates','viewmode','matchmode','nsfw'].includes(id))d.querySelectorAll(`input[name="${id}"]`).forEach(input=>input.addEventListener('change',persistPrefs));else $(id).addEventListener('input',()=>{updateSettingOutputs();persistPrefs()})});
     const updateNetworkStatus=()=>{
@@ -205,7 +217,7 @@ export function initializeApp({ documentRef = globalThis.document, windowRef = g
    if(w.navigator?.serviceWorker){const appBase=new URL('./',w.location.href);w.navigator.serviceWorker.register(new URL('./sw.js',appBase),{scope:appBase.href,type:'module'}).catch(()=>{});}
   windowRef.addEventListener('pagehide',()=>{runController?.abort();scheduler?.stop();app.state.items.forEach(i=>URL.revokeObjectURL(i.url));store.close()});
    const settings = d.querySelector('.settings');
-   const mobile = w.matchMedia?.('(max-width: 700px)');
+    const mobile = w.matchMedia?.('(max-width: 600px)');
    if (settings && mobile?.matches) settings.open = false;
    mobile?.addEventListener?.('change', event => { if (settings) settings.open = !event.matches; });
     updateSettingOutputs();render();

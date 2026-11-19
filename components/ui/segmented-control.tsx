@@ -9,6 +9,7 @@ type SegmentedControlProps = {
   value: string
   values: string[]
   labels?: string[]
+  description?: string
   onChange: (value: string) => void
 }
 
@@ -17,13 +18,20 @@ function SegmentedControl({
   value,
   values,
   labels = values,
+  description,
   onChange,
 }: SegmentedControlProps) {
+  const controlId = `preference-${label.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}`
+  const descriptionId = `${controlId}-description`
+
   return (
     <fieldset className="grid gap-2">
       <legend className="text-sm font-medium">{label}</legend>
+      {description ? <p id={descriptionId} className="-mt-1 text-xs leading-5 text-muted-foreground">{description}</p> : null}
       <RadioGroup
         aria-label={label}
+        aria-describedby={description ? descriptionId : undefined}
+        name={controlId}
         value={value}
         onValueChange={onChange}
         className={cn(
@@ -34,7 +42,7 @@ function SegmentedControl({
         {values.map((option, index) => (
           <label
             key={option}
-            className="flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent px-2 py-2 text-center text-sm text-muted-foreground transition-colors hover:text-foreground has-[[data-checked]]:border-primary has-[[data-checked]]:bg-background has-[[data-checked]]:text-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+            className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent px-2 py-2 text-center text-sm text-muted-foreground transition-colors hover:text-foreground has-[[data-checked]]:border-primary has-[[data-checked]]:bg-background has-[[data-checked]]:text-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
           >
             <Radio.Root
               value={option}

@@ -51,8 +51,22 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { Slider } from "@/components/ui/slider";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 
@@ -170,12 +184,21 @@ export function DashboardWorkspace() {
   const [focusResults, setFocusResults] = useState(false);
   const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [mobileSettings, setMobileSettings] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hashInitialized, setHashInitialized] = useState(false);
   const [toast, setToast] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const addFilesRef = useRef<(files: Iterable<File>, pasted?: boolean) => Promise<void>>(async () => {});
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 639px)");
+    const update = () => setMobileSettings(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
 
   const selectedItem = items.find((item) => item.id === selectedId) ?? null;
   const selectedIndex = selectedItem ? items.findIndex((item) => item.id === selectedItem.id) : -1;
@@ -730,36 +753,40 @@ export function DashboardWorkspace() {
         </div>
       </section>
 
-      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto overscroll-contain sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Search settings</DialogTitle>
-            <DialogDescription>Adjust result display, filtering, pacing, and local image preparation.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-5">
-            <SegmentedControl label="Candidates per frame" value={preferences.candidates} values={["1", "3", "5", "10"]} onChange={(value) => updatePreference("candidates", value)} />
-            <SegmentedControl label="Candidate mode" value={preferences.matchmode} values={["scenes", "unique"]} labels={["All scenes", "Unique titles"]} onChange={(value) => updatePreference("matchmode", value)} />
-            <SegmentedControl label="Result preference" value={preferences.nsfw} values={["similarity", "adult"]} labels={["Similarity", "Adult-tagged"]} onChange={(value) => updatePreference("nsfw", value)} />
-            <SegmentedControl label="Results layout" value={preferences.viewmode} values={["list", "gallery", "compact", "poster"]} labels={["Frame list", "Gallery", "Compact", "Poster"]} onChange={(value) => updatePreference("viewmode", value)} />
-            <RangePreference label="Parallel searches" value={preferences.parallel} min={1} max={4} step={1} onChange={(value) => updatePreference("parallel", value)} />
-            <RangePreference label="Request spacing (seconds)" value={preferences.spacing / 1000} min={2.5} max={10} step={2.5} onChange={(value) => updatePreference("spacing", value * 1000)} />
-            <RangePreference label="Adult threshold" value={preferences.adultmin * 100} min={80} max={90} step={5} disabled={preferences.noAdultThreshold} onChange={(value) => updatePreference("adultmin", value / 100)} />
-            <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="no-adult-threshold">No adult threshold</Label>
-              <Switch
-                id="no-adult-threshold"
-                checked={preferences.noAdultThreshold}
-                onCheckedChange={(checked) => updatePreference("noAdultThreshold", checked)}
-              />
+      {mobileSettings ? (
+        <Sheet open={settingsOpen} onOpenChange={setSettingsOpen}>
+          <SheetContent
+            side="bottom"
+            className="!h-[92dvh] !max-h-[92dvh] gap-0 overflow-hidden rounded-t-2xl border-border p-0"
+          >
+            <SheetHeader className="shrink-0 border-b border-border pr-12">
+              <SheetTitle>Search settings</SheetTitle>
+              <SheetDescription>Changes save automatically in this browser.</SheetDescription>
+            </SheetHeader>
+            <div data-slot="settings-body" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+              <SettingsControls preferences={preferences} updatePreference={updatePreference} />
             </div>
-            <RangePreference label="Upload target (MB)" value={preferences.maxupload} min={0} max={3} step={1} onChange={(value) => updatePreference("maxupload", value)} />
-            <RangePreference label="Maximum dimension (pixels)" value={preferences.maxdimension} min={960} max={1600} step={320} onChange={(value) => updatePreference("maxdimension", value)} />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setSettingsOpen(false)}>Done</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <SheetFooter className="shrink-0 border-t border-border bg-muted/40 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              <Button variant="outline" onClick={() => setSettingsOpen(false)}>Close</Button>
+            </SheetFooter>
+          </SheetContent>
+        </Sheet>
+      ) : (
+        <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+          <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 max-h-[85dvh] sm:max-w-xl">
+            <DialogHeader className="shrink-0 border-b border-border px-6 py-5">
+              <DialogTitle>Search settings</DialogTitle>
+              <DialogDescription>Changes save automatically in this browser.</DialogDescription>
+            </DialogHeader>
+            <div data-slot="settings-body" className="min-h-0 overflow-y-auto overscroll-contain p-6">
+              <SettingsControls preferences={preferences} updatePreference={updatePreference} />
+            </div>
+            <DialogFooter className="mx-0 mb-0 shrink-0 rounded-none px-6 py-4">
+              <Button variant="outline" onClick={() => setSettingsOpen(false)}>Close</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
 
       <Dialog open={clearOpen} onOpenChange={setClearOpen}>
         <DialogContent>
@@ -824,43 +851,186 @@ export function DashboardWorkspace() {
   );
 }
 
-function RangePreference({
+type PreferenceUpdater = (
+  key: keyof Preferences,
+  value: Preferences[keyof Preferences],
+) => void;
+
+function SettingsControls({
+  preferences,
+  updatePreference,
+}: {
+  preferences: Preferences;
+  updatePreference: PreferenceUpdater;
+}) {
+  const applyAdultThreshold = !preferences.noAdultThreshold;
+
+  return (
+    <div className="space-y-7">
+      <section aria-labelledby="settings-results-heading" className="space-y-3">
+        <h3 id="settings-results-heading" className="text-sm font-semibold">Results</h3>
+        <div className="space-y-4">
+          <SegmentedControl
+            label="Candidates per frame"
+            value={preferences.candidates}
+            values={["1", "3", "5", "10"]}
+            onChange={(value) => updatePreference("candidates", value)}
+          />
+          <SegmentedControl
+            label="Candidate mode"
+            value={preferences.matchmode}
+            values={["scenes", "unique"]}
+            labels={["All scenes", "Unique titles"]}
+            onChange={(value) => updatePreference("matchmode", value)}
+          />
+          <SegmentedControl
+            label="Match order"
+            value={preferences.nsfw}
+            values={["similarity", "adult"]}
+            labels={["Similarity first", "Adult-tagged first"]}
+            description="Choose which signal leads the result order."
+            onChange={(value) => updatePreference("nsfw", value)}
+          />
+          <SegmentedControl
+            label="Results layout"
+            value={preferences.viewmode}
+            values={["list", "gallery", "compact", "poster"]}
+            labels={["Frame list", "Gallery", "Compact", "Poster"]}
+            onChange={(value) => updatePreference("viewmode", value)}
+          />
+        </div>
+      </section>
+
+      <section aria-labelledby="settings-search-heading" className="space-y-3 border-t border-border pt-5">
+        <h3 id="settings-search-heading" className="text-sm font-semibold">Search & filtering</h3>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SelectPreference
+            label="Parallel searches"
+            value={String(preferences.parallel)}
+            options={["1", "2", "3", "4"].map((value) => ({
+              value,
+              label: `${value} ${value === "1" ? "search" : "searches"}`,
+            }))}
+            description="Maximum lookups running at once."
+            onChange={(value) => updatePreference("parallel", Number(value))}
+          />
+          <SelectPreference
+            label="Request spacing"
+            value={String(preferences.spacing)}
+            options={[
+              { value: "2500", label: "2.5 seconds" },
+              { value: "5000", label: "5 seconds" },
+              { value: "7500", label: "7.5 seconds" },
+              { value: "10000", label: "10 seconds" },
+            ]}
+            onChange={(value) => updatePreference("spacing", Number(value))}
+          />
+          <SelectPreference
+            label="Adult similarity cutoff"
+            value={String(preferences.adultmin)}
+            options={[
+              { value: "0.8", label: "80%" },
+              { value: "0.85", label: "85%" },
+              { value: "0.9", label: "90%" },
+            ]}
+            description="Used when adult-tagged matches are prioritized."
+            disabled={!applyAdultThreshold}
+            onChange={(value) => updatePreference("adultmin", Number(value))}
+          />
+          <div className="flex items-start justify-between gap-4 rounded-lg border border-border p-3 sm:col-span-2">
+            <div className="space-y-1">
+              <Label htmlFor="apply-adult-threshold">Apply adult similarity cutoff</Label>
+              <p id="apply-adult-threshold-description" className="text-xs leading-5 text-muted-foreground">
+                Only affects adult-tagged-first ordering. Turn off to remove the minimum similarity.
+              </p>
+            </div>
+            <Switch
+              id="apply-adult-threshold"
+              aria-describedby="apply-adult-threshold-description"
+              checked={applyAdultThreshold}
+              onCheckedChange={(checked) => updatePreference("noAdultThreshold", !checked)}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="settings-image-heading" className="space-y-3 border-t border-border pt-5">
+        <h3 id="settings-image-heading" className="text-sm font-semibold">Image preparation</h3>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SelectPreference
+            label="Upload size limit"
+            value={String(preferences.maxupload)}
+            options={[
+              { value: "0", label: "512 KB" },
+              { value: "1", label: "1 MB" },
+              { value: "2", label: "2 MB" },
+              { value: "3", label: "4 MB" },
+            ]}
+            description="Images are compressed locally before upload."
+            onChange={(value) => updatePreference("maxupload", Number(value))}
+          />
+          <SelectPreference
+            label="Maximum image dimension"
+            value={String(preferences.maxdimension)}
+            options={[
+              { value: "960", label: "960 px" },
+              { value: "1280", label: "1280 px" },
+              { value: "1600", label: "1600 px" },
+            ]}
+            description="Larger images are resized before upload."
+            onChange={(value) => updatePreference("maxdimension", Number(value))}
+          />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function SelectPreference({
   label,
   value,
-  min,
-  max,
-  step,
+  options,
+  description,
   disabled = false,
   onChange,
 }: {
   label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
+  value: string;
+  options: { value: string; label: string }[];
+  description?: string;
   disabled?: boolean;
-  onChange: (value: number) => void;
+  onChange: (value: string) => void;
 }) {
   const controlId = `preference-${label.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}`;
+  const descriptionId = `${controlId}-description`;
+  const selectedLabel = options.find((option) => option.value === value)?.label ?? value;
+
   return (
-    <div className="space-y-2">
-      <div className="flex justify-between gap-3 text-sm">
-        <Label>{label}</Label>
-        <span className="font-mono text-muted-foreground">{value}</span>
-      </div>
-      <Slider
-        id={controlId}
-        getAriaLabel={() => label}
-        value={[value]}
-        min={min}
-        max={max}
-        step={step}
+    <div className="grid content-start gap-2">
+      <Label htmlFor={controlId}>{label}</Label>
+      <Select
+        name={controlId}
+        value={value}
         disabled={disabled}
         onValueChange={(next) => {
-          const value = Array.isArray(next) ? next[0] : next;
-          if (typeof value === "number") onChange(value);
+          if (next) onChange(next);
         }}
-      />
+      >
+        <SelectTrigger
+          id={controlId}
+          aria-label={label}
+          aria-describedby={description ? descriptionId : undefined}
+          className="w-full"
+        >
+          <SelectValue>{selectedLabel}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {description ? <p id={descriptionId} className="text-xs leading-5 text-muted-foreground">{description}</p> : null}
     </div>
   );
 }

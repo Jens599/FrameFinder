@@ -70,20 +70,26 @@ test("settings dialog is usable and session clearing removes stored frames", asy
   let settings = page.getByRole("dialog");
   await expect(settings.getByRole("heading", { name: "Search settings" })).toBeVisible();
   await expect(settings.getByText("Candidates per frame")).toBeVisible();
+  await expect(settings).toHaveAttribute("data-slot", "dialog-content");
   const candidateMode = settings.getByRole("radiogroup", { name: "Candidate mode" });
   await expect(candidateMode.getByRole("radio", { name: "All scenes" })).toBeChecked();
-  await expect(settings.getByRole("slider", { name: "Parallel searches" })).toBeVisible();
+  await expect(settings.getByRole("combobox", { name: "Parallel searches" })).toContainText("1 search");
   await candidateMode.getByRole("radio", { name: "All scenes" }).focus();
   await candidateMode.getByRole("radio", { name: "All scenes" }).press("ArrowRight");
   await expect(candidateMode.getByRole("radio", { name: "Unique titles" })).toBeChecked();
-  await settings.getByRole("button", { name: "Done" }).click();
+  const spacing = settings.getByRole("combobox", { name: "Request spacing" });
+  await spacing.click();
+  await page.getByRole("option", { name: "7.5 seconds" }).click();
+  await expect(spacing).toContainText("7.5 seconds");
+  await settings.locator('[data-slot="dialog-footer"]').getByRole("button", { name: "Close" }).click();
 
   await page.reload();
   await expect(page.getByRole("button", { name: "Choose images" })).toBeEnabled();
   await page.getByRole("button", { name: "Settings" }).click();
   settings = page.getByRole("dialog");
   await expect(settings.getByRole("radiogroup", { name: "Candidate mode" }).getByRole("radio", { name: "Unique titles" })).toBeChecked();
-  await settings.getByRole("button", { name: "Done" }).click();
+  await expect(settings.getByRole("combobox", { name: "Request spacing" })).toContainText("7.5 seconds");
+  await settings.locator('[data-slot="dialog-footer"]').getByRole("button", { name: "Close" }).click();
 
   await page.getByRole("button", { name: "Clear session" }).click();
   const confirm = page.getByRole("dialog");
@@ -161,9 +167,9 @@ test("failed API searches can be retried successfully", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Choose images" })).toBeEnabled();
   await page.getByRole("button", { name: "Settings" }).click();
   const settings = page.getByRole("dialog");
-  await settings.getByRole("slider", { name: "Request spacing (seconds)" }).press("Home");
-  await expect(settings.getByText("2.5", { exact: true })).toBeVisible();
-  await settings.getByRole("button", { name: "Done" }).click();
+  await settings.getByRole("combobox", { name: "Request spacing" }).click();
+  await page.getByRole("option", { name: "2.5 seconds" }).click();
+  await settings.locator('[data-slot="dialog-footer"]').getByRole("button", { name: "Close" }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: "retry-me.png",
     mimeType: "image/png",
@@ -209,10 +215,9 @@ test("an in-flight search can be stopped and retried", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Choose images" })).toBeEnabled();
   await page.getByRole("button", { name: "Settings" }).click();
   const settings = page.getByRole("dialog");
-  const spacing = settings.getByRole("slider", { name: "Request spacing (seconds)" });
-  await spacing.press("Home");
-  await expect(settings.getByText("2.5", { exact: true })).toBeVisible();
-  await settings.getByRole("button", { name: "Done" }).click();
+  await settings.getByRole("combobox", { name: "Request spacing" }).click();
+  await page.getByRole("option", { name: "2.5 seconds" }).click();
+  await settings.locator('[data-slot="dialog-footer"]').getByRole("button", { name: "Close" }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: "stop-me.png",
     mimeType: "image/png",
@@ -240,5 +245,14 @@ test("the Dashboard fits a narrow mobile viewport without horizontal overflow", 
   expect(hasHorizontalOverflow).toBe(false);
 
   await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByRole("dialog").getByRole("heading", { name: "Search settings" })).toBeVisible();
+  const settings = page.getByRole("dialog");
+  await expect(settings.getByRole("heading", { name: "Search settings" })).toBeVisible();
+  await expect(settings).toHaveAttribute("data-slot", "sheet-content");
+  const drawerClose = settings.locator('[data-slot="sheet-footer"]').getByRole("button", { name: "Close" });
+  await expect(drawerClose).toBeVisible();
+  const drawerBounds = await settings.boundingBox();
+  expect(drawerBounds).not.toBeNull();
+  expect(drawerBounds!.y).toBeGreaterThanOrEqual(0);
+  expect(drawerBounds!.y + drawerBounds!.height).toBeLessThanOrEqual(844);
+  await expect(settings.locator('[data-slot="settings-body"]')).toBeVisible();
 });

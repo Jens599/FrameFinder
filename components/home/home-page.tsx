@@ -108,9 +108,9 @@ export function HomePage() {
           <CardHeader className="flex-row items-center justify-between border-b border-border">
             <div>
               <CardTitle className="font-mono text-xs tracking-wider text-muted-foreground">
-                FRAME PREVIEW · SCENE MATCH
+                EXAMPLE SCENE MATCH
               </CardTitle>
-              <CardDescription className="mt-1">Screenshot to match</CardDescription>
+              <CardDescription className="mt-1">Illustrative preview · not a live search</CardDescription>
             </div>
             <span className="font-mono text-xs text-primary">trace.moe</span>
           </CardHeader>
@@ -129,7 +129,7 @@ export function HomePage() {
             <Card className="overflow-hidden border-border bg-background">
               <div className="aspect-video bg-[radial-gradient(ellipse_at_30%_30%,#39505d_0%,#1d2833_45%,#11151e_80%)]" />
               <CardContent className="space-y-1 p-4">
-                <p className="font-medium">Anime title</p>
+                <p className="font-medium">Example anime title</p>
                 <p className="font-mono text-xs text-muted-foreground">
                   Episode · 00:18:42 · 98.2%
                 </p>

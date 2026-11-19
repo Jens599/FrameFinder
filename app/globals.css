@@ -103,6 +103,17 @@ body {
   font-feature-settings: "ss01" on;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
 .dark {
   --background: #0b0e17;
   --foreground: #f1f3f9;

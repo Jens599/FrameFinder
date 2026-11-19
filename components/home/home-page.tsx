@@ -55,6 +55,12 @@ export function HomePage() {
 
   return (
     <main className="min-h-screen bg-background">
+      <a
+        href="#home-heading"
+        className="sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:not-sr-only focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-foreground focus:ring-2 focus:ring-ring"
+      >
+        Skip to main content
+      </a>
       <header className="border-b border-border bg-card/70">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 sm:px-8">
           <a href="/" className="text-lg font-semibold tracking-tight text-foreground">
@@ -85,7 +91,7 @@ export function HomePage() {
           <span className="rounded-full border border-border bg-card px-3 py-1.5 font-mono text-xs text-muted-foreground">
             BROWSER-BASED · POWERED BY TRACE.MOE
           </span>
-          <h1 className="max-w-xl text-balance text-5xl font-semibold tracking-tight sm:text-6xl">
+          <h1 id="home-heading" tabIndex={-1} className="max-w-xl text-balance text-5xl font-semibold tracking-tight sm:text-6xl">
             Find the anime behind the frame.
           </h1>
           <p className="max-w-lg text-pretty text-lg leading-8 text-muted-foreground">

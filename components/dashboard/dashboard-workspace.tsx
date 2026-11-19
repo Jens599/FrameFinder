@@ -172,6 +172,7 @@ export function DashboardWorkspace() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [hashInitialized, setHashInitialized] = useState(false);
   const [toast, setToast] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const addFilesRef = useRef<(files: Iterable<File>, pasted?: boolean) => Promise<void>>(async () => {});
@@ -309,20 +310,24 @@ export function DashboardWorkspace() {
   }, [announce, publishItems]);
 
   useEffect(() => {
-    const syncFromHash = () => setSelectedId(parseResultHash(window.location.hash));
+    const syncFromHash = () => {
+      setSelectedId(parseResultHash(window.location.hash));
+      setHashInitialized(true);
+    };
     syncFromHash();
     window.addEventListener("hashchange", syncFromHash);
     return () => window.removeEventListener("hashchange", syncFromHash);
   }, []);
 
   useEffect(() => {
+    if (!hashInitialized) return;
     const currentId = parseResultHash(window.location.hash);
     if (selectedId && currentId !== selectedId) {
       window.location.hash = resultHash(selectedId);
     } else if (!selectedId && currentId) {
       window.location.hash = "";
     }
-  }, [selectedId]);
+  }, [hashInitialized, selectedId]);
 
   const updatePreference = useCallback((key: keyof Preferences, value: Preferences[keyof Preferences]) => {
     setPreferences((current) => ({ ...current, [key]: value }));
@@ -486,14 +491,20 @@ export function DashboardWorkspace() {
 
   return (
     <main className="mx-auto min-h-screen max-w-7xl px-4 py-5 sm:px-8 sm:py-7">
+      <a
+        href="#dashboard-heading"
+        className="sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:not-sr-only focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-foreground focus:ring-2 focus:ring-ring"
+      >
+        Skip to main content
+      </a>
       <header className="flex items-center justify-between gap-4 border-b border-border pb-4">
         <Link className="text-xl font-semibold tracking-tight" href="/dashboard">FrameFinder</Link>
         <div className="flex items-center gap-2 sm:gap-4">
-          <Badge variant="outline" className={online ? "gap-1.5 text-emerald-300" : "gap-1.5 text-amber-300"}>
+          <Badge role="status" aria-live="polite" variant="outline" className={online ? "gap-1.5 text-emerald-300" : "gap-1.5 text-amber-300"}>
             {online ? <Wifi className="size-3" /> : <WifiOff className="size-3" />}
             {online ? "Online" : "Offline"}
           </Badge>
-          <Button variant="outline" size="sm" onClick={() => setSettingsOpen(true)}>
+          <Button variant="outline" size="sm" aria-label="Settings" onClick={() => setSettingsOpen(true)}>
             <Settings2 aria-hidden="true" />
             <span className="hidden sm:inline">Settings</span>
           </Button>
@@ -521,7 +532,7 @@ export function DashboardWorkspace() {
       <section className="py-7">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Scene Search Workspace</h1>
+            <h1 id="dashboard-heading" tabIndex={-1} className="text-balance text-2xl font-semibold tracking-tight sm:text-3xl">Scene Search Workspace</h1>
             <p className="mt-1 text-sm text-muted-foreground">Add screenshots, run a batch search, and review matched timestamps.</p>
           </div>
           <p className="text-sm text-muted-foreground" role="status" aria-live="polite">{activity}</p>
@@ -587,7 +598,7 @@ export function DashboardWorkspace() {
                 ) : items.map((item, index) => (
                   <div key={item.id} className="flex items-center gap-3 rounded-lg border border-border p-2.5">
                     <span className="w-6 shrink-0 font-mono text-xs text-muted-foreground">{String(index + 1).padStart(2, "0")}</span>
-                    <img className="size-12 shrink-0 rounded-md border border-border object-cover" src={item.url} alt="" />
+                    <img width={48} height={48} className="size-12 shrink-0 rounded-md border border-border object-cover" src={item.url} alt="" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium" title={item.name}>{item.name}</p>
                       <p className="truncate text-xs text-muted-foreground">{item.message}</p>
@@ -676,12 +687,12 @@ export function DashboardWorkspace() {
                 return matches.map((match, index) => (
                   <Card key={`${item.id}-${match.rank ?? index}`} className={preferences.viewmode === "compact" ? "flex items-center gap-3 overflow-hidden p-2" : "overflow-hidden"}>
                     {preferences.viewmode !== "compact" && safePreview(match.preview) ? (
-                      <img className="aspect-video w-full bg-muted object-cover" src={safePreview(match.preview)} alt={`Matched scene: ${match.title}`} loading="lazy" />
+                      <img width={640} height={360} className="aspect-video w-full bg-muted object-cover" src={safePreview(match.preview)} alt={`Matched scene: ${match.title}`} loading="lazy" />
                     ) : preferences.viewmode !== "compact" ? (
                       <div className="grid aspect-video place-items-center bg-muted text-sm text-muted-foreground">Preview unavailable</div>
                     ) : null}
                     {preferences.viewmode === "compact" && (
-                      <img className="size-16 shrink-0 rounded-md object-cover" src={item.url} alt="" />
+                      <img width={64} height={64} className="size-16 shrink-0 rounded-md object-cover" src={item.url} alt="" />
                     )}
                     <CardContent className={preferences.viewmode === "compact" ? "min-w-0 flex-1 space-y-2 p-1" : "space-y-2 p-4"}>
                       <div className="flex items-start justify-between gap-2">
@@ -720,7 +731,7 @@ export function DashboardWorkspace() {
       </section>
 
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-[85vh] overflow-y-auto overscroll-contain sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Search settings</DialogTitle>
             <DialogDescription>Adjust result display, filtering, pacing, and local image preparation.</DialogDescription>
@@ -764,14 +775,14 @@ export function DashboardWorkspace() {
       </Dialog>
 
       <Dialog open={Boolean(selectedItem)} onOpenChange={(open) => { if (!open) setSelectedId(null); }}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
+        <DialogContent className="max-h-[85vh] overflow-y-auto overscroll-contain sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Frame details</DialogTitle>
             <DialogDescription>{selectedItem?.name}</DialogDescription>
           </DialogHeader>
           {selectedItem && (
             <div className="space-y-4">
-              <img className="max-h-72 w-full rounded-lg border border-border object-contain" src={selectedItem.url} alt={`Screenshot: ${selectedItem.name}`} />
+              <img width={1280} height={720} className="max-h-72 w-full rounded-lg border border-border object-contain" src={selectedItem.url} alt={`Screenshot: ${selectedItem.name}`} />
               {orderMatches(selectedItem.matches, {
                 mode: preferences.nsfw,
                 unique: false,
@@ -826,11 +837,14 @@ function PreferenceSelect({
   labels?: string[];
   onChange: (value: string) => void;
 }) {
+  const controlId = `preference-${label.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}`;
   return (
     <div className="grid gap-2">
-      <Label>{label}</Label>
+      <Label htmlFor={controlId}>{label}</Label>
       <Select value={value} onValueChange={(next) => { if (next) onChange(next); }}>
-        <SelectTrigger><SelectValue /></SelectTrigger>
+        <SelectTrigger id={controlId} aria-label={label}>
+          <SelectValue>{(selected) => labels[values.indexOf(String(selected))] ?? String(selected ?? "")}</SelectValue>
+        </SelectTrigger>
         <SelectContent>
           {values.map((option, index) => (
             <SelectItem key={option} value={option}>{labels[index]}</SelectItem>
@@ -858,6 +872,7 @@ function RangePreference({
   disabled?: boolean;
   onChange: (value: number) => void;
 }) {
+  const controlId = `preference-${label.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}`;
   return (
     <div className="space-y-2">
       <div className="flex justify-between gap-3 text-sm">
@@ -865,6 +880,8 @@ function RangePreference({
         <span className="font-mono text-muted-foreground">{value}</span>
       </div>
       <Slider
+        id={controlId}
+        getAriaLabel={() => label}
         value={[value]}
         min={min}
         max={max}

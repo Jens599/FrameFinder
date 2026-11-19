@@ -20,9 +20,9 @@ The product should have separate Home and Dashboard routes. Home is the first-vi
 - Applied the Stitch design direction as a provisional Tailwind/shadcn implementation. The archive itself did not include the referenced sample image assets; the Home preview currently uses generated CSS placeholders.
 - Added a Next-compatible root-scoped manifest and a versioned service worker that precaches Home/Dashboard, local icons, and referenced Next static chunks; it bypasses POST, external origins, and RSC requests. Offline browser behavior still needs manual verification.
 - Existing `index.html` implementation, source modules, service worker, and static deployment are retained during the migration.
-- **Not yet done:** manual browser/accessibility/offline verification; production build verification; final visual asset integration; Vercel preview/cutover.
-- Added Playwright/Chromium end-to-end coverage for first-visit routing, Home/About navigation, image upload and IndexedDB restore/deduplication, settings, clearing a session, and a mocked trace.moe search through result details.
-- No production build has been run. Latest checks: `bun run typecheck` passed; `bun test` passed (**55 tests, 203 expectations across 15 files**); `bun run test:e2e` passed (**4 browser tests**).
+- **Not yet done:** manual visual/mobile/accessibility verification; real-browser HTTPS/offline/PWA verification; production build verification; final Stitch asset integration; Vercel preview/cutover.
+- Added Playwright/Chromium coverage for skip-link keyboard focus, first-visit/Home/About routing, image upload and IndexedDB restore/deduplication, settings persistence and clearing, result/hash restoration, mobile overflow, and mocked trace.moe result, failure/retry, and stop/retry workflows. A service-worker harness also verifies offline Dashboard fallback and bypass of API POSTs.
+- No production build has been run. Latest checks: `bun run typecheck` passed; `bun test` passed (**56 tests, 205 expectations across 15 files**); `bun run test:e2e` passed (**7 browser tests**).
 
 ## Current technical stack
 
@@ -323,8 +323,8 @@ If PWA/offline capability is not needed in the redesigned product, it can be rem
 - **Legacy PWA issue:** `src/pwa.js` omits `src/search/pipeline.js` from its shell asset list even though `src/app.js` imports it. The legacy app's cold offline startup can fail if the module is not already cached. The new Next service worker uses a separate cache namespace.
 - **Tooling status:** `package.json` includes Next.js dev/start/build, TypeScript type-check, Bun unit tests, and Playwright browser tests. Linting is not yet configured. The production build script exists but has not been run.
 - **Performance risks to evaluate:** whole-file reads for image fingerprints and main-thread image decoding/compression.
-- **Current tests:** `bun test`: **55 passing, 0 failing, 203 expectations across 15 files**.
-- **Browser tests:** `bun run test:e2e`: **4 passing** (Chromium).
+- **Current tests:** `bun test`: **56 passing, 0 failing, 205 expectations across 15 files**.
+- **Browser tests:** `bun run test:e2e`: **7 passing** (Chromium).
 - **Working tree at documentation time:** `icons/logo-eye.svg` and `icons/logo-kitten-film.svg` were already untracked; they are user files and were not changed.
 
 ## Remaining migration work

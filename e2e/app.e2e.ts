@@ -8,6 +8,10 @@ const tinyPng = Buffer.from(
 test("Home is shown once, with an About path back to it", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Find the anime behind the frame." })).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to main content" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#home-heading")).toBeFocused();
 
   await page.getByRole("button", { name: "Open app" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -25,6 +29,10 @@ test("image intake persists in IndexedDB and duplicate files are skipped", async
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Scene Search Workspace" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Choose images" })).toBeEnabled();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to main content" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#dashboard-heading")).toBeFocused();
 
   const input = page.locator('input[type="file"]');
   await input.setInputFiles({
@@ -59,9 +67,22 @@ test("settings dialog is usable and session clearing removes stored frames", asy
   await expect(page.getByText("clear-me.png", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Settings" }).click();
-  const settings = page.getByRole("dialog");
+  let settings = page.getByRole("dialog");
   await expect(settings.getByRole("heading", { name: "Search settings" })).toBeVisible();
   await expect(settings.getByText("Candidates per frame")).toBeVisible();
+  const candidateMode = settings.getByRole("combobox", { name: "Candidate mode" });
+  await expect(candidateMode).toContainText("All scenes");
+  await expect(settings.getByRole("slider", { name: "Parallel searches" })).toBeVisible();
+  await candidateMode.click();
+  await page.getByRole("option", { name: "Unique titles" }).click();
+  await expect(candidateMode).toContainText("Unique titles");
+  await settings.getByRole("button", { name: "Done" }).click();
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Choose images" })).toBeEnabled();
+  await page.getByRole("button", { name: "Settings" }).click();
+  settings = page.getByRole("dialog");
+  await expect(settings.getByRole("combobox", { name: "Candidate mode" })).toContainText("Unique titles");
   await settings.getByRole("button", { name: "Done" }).click();
 
   await page.getByRole("button", { name: "Clear session" }).click();
@@ -106,4 +127,118 @@ test("search results flow through the trace.moe pipeline into frame details", as
   const details = page.getByRole("dialog");
   await expect(details.getByText("Test Anime")).toBeVisible();
   await expect(details.getByText(/Episode 4 · 1:23 · 97\.0%/)).toBeVisible();
+  await expect(page).toHaveURL(/#result\/[^/?#]+$/);
+  await page.reload();
+  await expect(page.getByRole("dialog").getByText("Test Anime")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("failed API searches can be retried successfully", async ({ page }) => {
+  let requests = 0;
+  await page.route("https://api.trace.moe/search**", async (route) => {
+    requests += 1;
+    if (requests === 1) {
+      await route.fulfill({ status: 400, body: "Bad request" });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        result: [{
+          anilist: { id: 456, title: { english: "Recovered Anime" } },
+          episode: 1,
+          from: 12,
+          similarity: 0.91,
+        }],
+      }),
+    });
+  });
+
+  await page.goto("/dashboard");
+  await expect(page.getByRole("button", { name: "Choose images" })).toBeEnabled();
+  await page.getByRole("button", { name: "Settings" }).click();
+  const settings = page.getByRole("dialog");
+  await settings.getByRole("slider", { name: "Request spacing (seconds)" }).press("Home");
+  await expect(settings.getByText("2.5", { exact: true })).toBeVisible();
+  await settings.getByRole("button", { name: "Done" }).click();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "retry-me.png",
+    mimeType: "image/png",
+    buffer: tinyPng,
+  });
+  await page.getByRole("button", { name: "Search frames" }).click();
+  await expect(page.getByText("API HTTP 400")).toBeVisible();
+  await page.getByRole("button", { name: "Retry retry-me.png" }).click();
+  await expect(page.getByRole("heading", { name: "Recovered Anime" })).toBeVisible({ timeout: 20_000 });
+  expect(requests).toBe(2);
+});
+
+test("an in-flight search can be stopped and retried", async ({ page }) => {
+  let requests = 0;
+  let markFirstRequestStarted: () => void = () => {};
+  let releaseFirstRequest: () => void = () => {};
+  const firstRequestStarted = new Promise<void>((resolve) => { markFirstRequestStarted = resolve; });
+  const firstRequestGate = new Promise<void>((resolve) => { releaseFirstRequest = resolve; });
+  const success = {
+    result: [{
+      anilist: { id: 789, title: { english: "Stopped Then Found" } },
+      episode: 2,
+      from: 31,
+      similarity: 0.93,
+    }],
+  };
+  await page.route("https://api.trace.moe/search**", async (route) => {
+    requests += 1;
+    if (requests === 1) {
+      markFirstRequestStarted();
+      await firstRequestGate;
+      try {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(success) });
+      } catch {
+        // Stop may already have aborted this intercepted request.
+      }
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(success) });
+  });
+
+  await page.goto("/dashboard");
+  await expect(page.getByRole("button", { name: "Choose images" })).toBeEnabled();
+  await page.getByRole("button", { name: "Settings" }).click();
+  const settings = page.getByRole("dialog");
+  const spacing = settings.getByRole("slider", { name: "Request spacing (seconds)" });
+  await spacing.press("Home");
+  await expect(settings.getByText("2.5", { exact: true })).toBeVisible();
+  await settings.getByRole("button", { name: "Done" }).click();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "stop-me.png",
+    mimeType: "image/png",
+    buffer: tinyPng,
+  });
+  await page.getByRole("button", { name: "Search frames" }).click();
+  await firstRequestStarted;
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.getByText("Stopped · retry available")).toBeVisible();
+  releaseFirstRequest();
+
+  await page.getByRole("button", { name: "Retry stop-me.png" }).click();
+  await expect(page.getByRole("heading", { name: "Stopped Then Found" })).toBeVisible();
+  expect(requests).toBe(2);
+});
+
+test("the Dashboard fits a narrow mobile viewport without horizontal overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Scene Search Workspace" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Choose images" })).toBeEnabled();
+  const hasHorizontalOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
+  expect(hasHorizontalOverflow).toBe(false);
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Search settings" })).toBeVisible();
 });

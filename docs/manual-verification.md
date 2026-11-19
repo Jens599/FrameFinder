@@ -5,6 +5,7 @@ Run these checks in a current desktop browser and at least one mobile browser/de
 ## Accessibility
 
 - [ ] Complete the core flow using only the keyboard: reach file picker, search/stop/clear, settings, result actions, and remove/retry controls.
+- [ ] Confirm the first Tab reveals “Skip to main content” on Home and Dashboard, and that activating it moves focus to the page heading.
 - [ ] Confirm focus is visible, follows a sensible order, and is not trapped; native details/settings can be opened and closed by keyboard.
 - [ ] Check headings, landmarks, labels, button names, image alternatives, and form-control associations using a screen reader.
 - [ ] Confirm connection, storage, search, and batch-status changes are announced clearly without excessive progress announcements.

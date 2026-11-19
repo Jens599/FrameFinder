@@ -53,7 +53,7 @@ Run these checks in a current desktop browser and at least one mobile browser/de
 
 ## Vercel preview and production
 
-- [ ] Before cutover, preserve the current static production project. For the Next.js preview, use Vercel's Next.js framework detection/default output settings and verify the repository root.
+- [ ] Confirm the migration branch's `vercel.json` selects the Next.js framework and its Preview deployment serves the App Router, while production remains on the static project settings.
 - [ ] Push a test change to a non-production branch and confirm its Next.js Preview Deployment serves the app over HTTPS.
 - [ ] Verify `/`, `/dashboard`, Next static chunks, manifest, icons, and service worker load at correct paths; test first-visit routing and offline shell on the preview origin.
 - [ ] Push/merge to the configured production branch and confirm Vercel updates the Production Deployment. Repeat asset-path and basic smoke checks there.

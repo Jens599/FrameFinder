@@ -36,7 +36,7 @@ The current production project is configured as a static site:
 - Build command: leave empty / **No Build Command**
 - Output directory: `.`
 - Root directory: `.`
-Do not switch the production Vercel project to Next.js until the migration is ready for cutover. For the eventual migration, use Vercel's Next.js framework detection/default output settings, verify previews first, and preserve the existing production domain to retain access to origin-scoped IndexedDB data.
+The migration branch includes a `vercel.json` Next.js framework override so its Preview deployments use Next.js without changing the project's global static settings. **Do not merge this PR until the migration is approved for production cutover**: the override will also apply after merge. Preserve the existing production domain to retain access to origin-scoped IndexedDB data.
 
 Vercel creates a **Preview Deployment** for pushes to non-production branches and pull requests, and updates the **Production Deployment** when changes are pushed or merged to the configured production branch (commonly `main`). Each deployment has its own HTTPS URL. Check the deployment's Vercel settings if branch mappings have been customized.
 

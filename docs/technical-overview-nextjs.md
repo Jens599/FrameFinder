@@ -19,10 +19,11 @@ The product should have separate Home and Dashboard routes. Home is the first-vi
 - Migrated queue/search statuses, cancellation/retry, settings, local session restore, copy/export, detail navigation, connection state, and responsive result views. Standard controls use shadcn/ui components where applicable; image drop and result presentation remain app-specific.
 - Applied the Stitch design direction as a provisional Tailwind/shadcn implementation. The archive itself did not include the referenced sample image assets; the Home preview currently uses generated CSS placeholders.
 - Added a Next-compatible root-scoped manifest and a versioned service worker that precaches Home/Dashboard, local icons, and referenced Next static chunks; it bypasses POST, external origins, and RSC requests. Offline browser behavior still needs manual verification.
+- Added a branch-local `vercel.json` Next.js framework override to fix Preview deployment routing while leaving the existing project's global static settings unchanged. Merging the override will switch production deployments to Next.js, so keep the PR unmerged until cutover is approved.
 - Existing `index.html` implementation, source modules, service worker, and static deployment are retained during the migration.
-- **Not yet done:** manual visual/mobile/accessibility verification; real-browser HTTPS/offline/PWA verification; production build verification; final Stitch asset integration; Vercel preview/cutover.
+- **Not yet done:** manual visual/mobile/accessibility verification; real-browser HTTPS/offline/PWA verification; production build verification; final Stitch asset integration; Vercel preview confirmation after the framework override.
 - Added Playwright/Chromium coverage for skip-link keyboard focus, first-visit/Home/About routing, image upload and IndexedDB restore/deduplication, settings persistence and clearing, result/hash restoration, mobile overflow, and mocked trace.moe result, failure/retry, and stop/retry workflows. A service-worker harness also verifies offline Dashboard fallback and bypass of API POSTs.
-- No production build has been run. Latest checks: `bun run typecheck` passed; `bun test` passed (**56 tests, 205 expectations across 15 files**); `bun run test:e2e` passed (**7 browser tests**).
+- No local production build has been run. Latest checks before the Vercel config change: `bun run typecheck` passed; `bun test` passed (**56 tests, 205 expectations across 15 files**); `bun run test:e2e` passed (**7 browser tests**).
 
 ## Current technical stack
 
@@ -323,7 +324,7 @@ If PWA/offline capability is not needed in the redesigned product, it can be rem
 - **Legacy PWA issue:** `src/pwa.js` omits `src/search/pipeline.js` from its shell asset list even though `src/app.js` imports it. The legacy app's cold offline startup can fail if the module is not already cached. The new Next service worker uses a separate cache namespace.
 - **Tooling status:** `package.json` includes Next.js dev/start/build, TypeScript type-check, Bun unit tests, and Playwright browser tests. Linting is not yet configured. The production build script exists but has not been run.
 - **Performance risks to evaluate:** whole-file reads for image fingerprints and main-thread image decoding/compression.
-- **Current tests:** `bun test`: **56 passing, 0 failing, 205 expectations across 15 files**.
+- **Current tests:** `bun test`: **56 passing, 0 failing, 205 expectations across 15 files** (rerun after Vercel config change).
 - **Browser tests:** `bun run test:e2e`: **7 passing** (Chromium).
 - **Working tree at documentation time:** `icons/logo-eye.svg` and `icons/logo-kitten-film.svg` were already untracked; they are user files and were not changed.
 

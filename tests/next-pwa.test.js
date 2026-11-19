@@ -64,6 +64,11 @@ async function dispatch(listeners, type, event) {
 }
 
 describe("Next.js PWA shell", () => {
+  test("Vercel uses the Next.js framework for migration-branch deployments", async () => {
+    const config = JSON.parse(await readFile(new URL("../vercel.json", import.meta.url), "utf8"));
+    expect(config.framework).toBe("nextjs");
+  });
+
   test("manifest uses root-scoped local icon assets", async () => {
     const manifest = JSON.parse(await readFile(new URL("../public/manifest.webmanifest", import.meta.url), "utf8"));
     expect(manifest.start_url).toBe("/");

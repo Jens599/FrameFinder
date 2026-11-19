@@ -355,6 +355,7 @@ export function DashboardWorkspace() {
       setElapsedSeconds(Math.floor((Date.now() - started) / 1000));
       if (remaining) setActivity(`Rate limit cooldown · ${Math.ceil(remaining / 1000)}s remaining`);
     }, 500);
+    let failed = false;
     try {
       await runPipeline(target, {
         workerCount: preferences.parallel,
@@ -387,12 +388,13 @@ export function DashboardWorkspace() {
         ? `Search stopped. ${matched} matched; unfinished frames can be retried.`
         : `Search finished. ${matched} of ${target.length} frames matched.`);
     } catch (error) {
+      failed = true;
       setActivity(`Search ended unexpectedly: ${(error as Error).message}`);
     } finally {
       window.clearInterval(ticker);
       setRunning(false);
       controllerRef.current = null;
-      announce(controller.signal.aborted ? "Search stopped." : "Search complete.");
+      announce(controller.signal.aborted ? "Search stopped." : failed ? "Search failed." : "Search complete.");
     }
   }, [announce, online, persistItem, preferences, publishItems, restoring, running]);
 
@@ -405,7 +407,10 @@ export function DashboardWorkspace() {
     }
     URL.revokeObjectURL(item.url);
     publishItems(itemsRef.current.filter((value) => value.id !== item.id));
-    if (selectedId === item.id) setSelectedId(null);
+    if (selectedId === item.id) {
+      setSelectedId(null);
+      if (parseResultHash(window.location.hash) === item.id) window.location.hash = "";
+    }
   }
 
   async function clearSession() {

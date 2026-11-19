@@ -18,6 +18,12 @@ bun test
 bun run typecheck
 ```
 
+Run the Chromium end-to-end checks (after installing the browser once with `bunx playwright install chromium`):
+
+```sh
+bun run test:e2e
+```
+
 To inspect the legacy static app during migration, use `bunx serve .` and open its printed URL. Do not open `index.html` as a `file:` URL.
 
 ## Deploy to Vercel

@@ -70,19 +70,19 @@ test("settings dialog is usable and session clearing removes stored frames", asy
   let settings = page.getByRole("dialog");
   await expect(settings.getByRole("heading", { name: "Search settings" })).toBeVisible();
   await expect(settings.getByText("Candidates per frame")).toBeVisible();
-  const candidateMode = settings.getByRole("combobox", { name: "Candidate mode" });
-  await expect(candidateMode).toContainText("All scenes");
+  const candidateMode = settings.getByRole("radiogroup", { name: "Candidate mode" });
+  await expect(candidateMode.getByRole("radio", { name: "All scenes" })).toBeChecked();
   await expect(settings.getByRole("slider", { name: "Parallel searches" })).toBeVisible();
-  await candidateMode.click();
-  await page.getByRole("option", { name: "Unique titles" }).click();
-  await expect(candidateMode).toContainText("Unique titles");
+  await candidateMode.getByRole("radio", { name: "All scenes" }).focus();
+  await candidateMode.getByRole("radio", { name: "All scenes" }).press("ArrowRight");
+  await expect(candidateMode.getByRole("radio", { name: "Unique titles" })).toBeChecked();
   await settings.getByRole("button", { name: "Done" }).click();
 
   await page.reload();
   await expect(page.getByRole("button", { name: "Choose images" })).toBeEnabled();
   await page.getByRole("button", { name: "Settings" }).click();
   settings = page.getByRole("dialog");
-  await expect(settings.getByRole("combobox", { name: "Candidate mode" })).toContainText("Unique titles");
+  await expect(settings.getByRole("radiogroup", { name: "Candidate mode" }).getByRole("radio", { name: "Unique titles" })).toBeChecked();
   await settings.getByRole("button", { name: "Done" }).click();
 
   await page.getByRole("button", { name: "Clear session" }).click();

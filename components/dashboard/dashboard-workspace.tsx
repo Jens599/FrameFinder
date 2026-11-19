@@ -51,8 +51,8 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 
@@ -737,10 +737,10 @@ export function DashboardWorkspace() {
             <DialogDescription>Adjust result display, filtering, pacing, and local image preparation.</DialogDescription>
           </DialogHeader>
           <div className="space-y-5">
-            <PreferenceSelect label="Candidates per frame" value={preferences.candidates} values={["1", "3", "5", "10"]} onChange={(value) => updatePreference("candidates", value)} />
-            <PreferenceSelect label="Candidate mode" value={preferences.matchmode} values={["scenes", "unique"]} labels={["All scenes", "Unique titles"]} onChange={(value) => updatePreference("matchmode", value)} />
-            <PreferenceSelect label="Result preference" value={preferences.nsfw} values={["similarity", "adult"]} labels={["Similarity", "Adult-tagged"]} onChange={(value) => updatePreference("nsfw", value)} />
-            <PreferenceSelect label="Results layout" value={preferences.viewmode} values={["list", "gallery", "compact", "poster"]} labels={["Frame list", "Gallery", "Compact", "Poster"]} onChange={(value) => updatePreference("viewmode", value)} />
+            <SegmentedControl label="Candidates per frame" value={preferences.candidates} values={["1", "3", "5", "10"]} onChange={(value) => updatePreference("candidates", value)} />
+            <SegmentedControl label="Candidate mode" value={preferences.matchmode} values={["scenes", "unique"]} labels={["All scenes", "Unique titles"]} onChange={(value) => updatePreference("matchmode", value)} />
+            <SegmentedControl label="Result preference" value={preferences.nsfw} values={["similarity", "adult"]} labels={["Similarity", "Adult-tagged"]} onChange={(value) => updatePreference("nsfw", value)} />
+            <SegmentedControl label="Results layout" value={preferences.viewmode} values={["list", "gallery", "compact", "poster"]} labels={["Frame list", "Gallery", "Compact", "Poster"]} onChange={(value) => updatePreference("viewmode", value)} />
             <RangePreference label="Parallel searches" value={preferences.parallel} min={1} max={4} step={1} onChange={(value) => updatePreference("parallel", value)} />
             <RangePreference label="Request spacing (seconds)" value={preferences.spacing / 1000} min={2.5} max={10} step={2.5} onChange={(value) => updatePreference("spacing", value * 1000)} />
             <RangePreference label="Adult threshold" value={preferences.adultmin * 100} min={80} max={90} step={5} disabled={preferences.noAdultThreshold} onChange={(value) => updatePreference("adultmin", value / 100)} />
@@ -821,37 +821,6 @@ export function DashboardWorkspace() {
 
       <div className="sr-only" aria-live="polite">{toast}</div>
     </main>
-  );
-}
-
-function PreferenceSelect({
-  label,
-  value,
-  values,
-  labels = values,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  values: string[];
-  labels?: string[];
-  onChange: (value: string) => void;
-}) {
-  const controlId = `preference-${label.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}`;
-  return (
-    <div className="grid gap-2">
-      <Label htmlFor={controlId}>{label}</Label>
-      <Select value={value} onValueChange={(next) => { if (next) onChange(next); }}>
-        <SelectTrigger id={controlId} aria-label={label}>
-          <SelectValue>{(selected) => labels[values.indexOf(String(selected))] ?? String(selected ?? "")}</SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {values.map((option, index) => (
-            <SelectItem key={option} value={option}>{labels[index]}</SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
   );
 }
 

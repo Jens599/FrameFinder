@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 const tinyPng = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jPioAAAAASUVORK5CYII=",
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADklEQVR4nGNgaPjP8B8ABgICf9nUw9MAAAAASUVORK5CYII=",
   "base64",
 );
 
@@ -69,4 +69,41 @@ test("settings dialog is usable and session clearing removes stored frames", asy
   await expect(confirm.getByRole("heading", { name: "Clear this session?" })).toBeVisible();
   await confirm.getByRole("button", { name: "Clear session" }).click();
   await expect(page.getByText("No frames yet. Add screenshots or paste an image.")).toBeVisible();
+});
+
+test("search results flow through the trace.moe pipeline into frame details", async ({ page }) => {
+  let requests = 0;
+  await page.route("https://api.trace.moe/search**", async (route) => {
+    requests += 1;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        result: [{
+          anilist: { id: 123, title: { english: "Test Anime" }, isAdult: false },
+          episode: 4,
+          from: 83.5,
+          similarity: 0.97,
+          image: "https://cdn.example.test/preview.jpg",
+        }],
+      }),
+    });
+  });
+
+  await page.goto("/dashboard");
+  await expect(page.getByRole("button", { name: "Choose images" })).toBeEnabled();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "search-me.png",
+    mimeType: "image/png",
+    buffer: tinyPng,
+  });
+  await expect(page.getByText("search-me.png", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Search frames" }).click();
+  await expect(page.getByRole("heading", { name: "Test Anime" })).toBeVisible();
+  expect(requests).toBe(1);
+  await page.getByRole("button", { name: "Details" }).click();
+  const details = page.getByRole("dialog");
+  await expect(details.getByText("Test Anime")).toBeVisible();
+  await expect(details.getByText(/Episode 4 · 1:23 · 97\.0%/)).toBeVisible();
 });

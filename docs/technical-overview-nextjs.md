@@ -21,8 +21,8 @@ The product should have separate Home and Dashboard routes. Home is the first-vi
 - Added a Next-compatible root-scoped manifest and a versioned service worker that precaches Home/Dashboard, local icons, and referenced Next static chunks; it bypasses POST, external origins, and RSC requests. Offline browser behavior still needs manual verification.
 - Existing `index.html` implementation, source modules, service worker, and static deployment are retained during the migration.
 - **Not yet done:** manual browser/accessibility/offline verification; production build verification; final visual asset integration; Vercel preview/cutover.
-- Added Playwright/Chromium end-to-end coverage for first-visit routing, Home/About navigation, image upload and IndexedDB restore/deduplication, settings, and clearing a session.
-- No production build has been run. Latest checks: `bun run typecheck` passed; `bun test` passed (**55 tests, 203 expectations across 15 files**); `bun run test:e2e` passed (**3 browser tests**).
+- Added Playwright/Chromium end-to-end coverage for first-visit routing, Home/About navigation, image upload and IndexedDB restore/deduplication, settings, clearing a session, and a mocked trace.moe search through result details.
+- No production build has been run. Latest checks: `bun run typecheck` passed; `bun test` passed (**55 tests, 203 expectations across 15 files**); `bun run test:e2e` passed (**4 browser tests**).
 
 ## Current technical stack
 
@@ -324,7 +324,7 @@ If PWA/offline capability is not needed in the redesigned product, it can be rem
 - **Tooling status:** `package.json` includes Next.js dev/start/build, TypeScript type-check, Bun unit tests, and Playwright browser tests. Linting is not yet configured. The production build script exists but has not been run.
 - **Performance risks to evaluate:** whole-file reads for image fingerprints and main-thread image decoding/compression.
 - **Current tests:** `bun test`: **55 passing, 0 failing, 203 expectations across 15 files**.
-- **Browser tests:** `bun run test:e2e`: **3 passing** (Chromium).
+- **Browser tests:** `bun run test:e2e`: **4 passing** (Chromium).
 - **Working tree at documentation time:** `icons/logo-eye.svg` and `icons/logo-kitten-film.svg` were already untracked; they are user files and were not changed.
 
 ## Remaining migration work

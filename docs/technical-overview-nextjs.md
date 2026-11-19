@@ -18,9 +18,10 @@ The product should have separate Home and Dashboard routes. Home is the first-vi
 - Ported the Dashboard workflow to React while reusing the existing tested browser modules for validation/deduplication, image compression, request scheduling, search pipeline, trace.moe response normalization, IndexedDB, CSV serialization, and result hash navigation.
 - Migrated queue/search statuses, cancellation/retry, settings, local session restore, copy/export, detail navigation, connection state, and responsive result views. Standard controls use shadcn/ui components where applicable; image drop and result presentation remain app-specific.
 - Applied the Stitch design direction as a provisional Tailwind/shadcn implementation. The archive itself did not include the referenced sample image assets; the Home preview currently uses generated CSS placeholders.
+- Added a Next-compatible root-scoped manifest and a versioned service worker that precaches Home/Dashboard, local icons, and referenced Next static chunks; it bypasses POST, external origins, and RSC requests. Offline browser behavior still needs manual verification.
 - Existing `index.html` implementation, source modules, service worker, and static deployment are retained during the migration.
-- **Not yet done:** migrate PWA/offline shell behavior; browser-level verification; production build verification; final visual asset integration; Vercel preview/cutover.
-- No production build has been run. Latest checks on the migration branch: `bun run typecheck` passed; `bun test` passed (**53 tests, 193 expectations**).
+- **Not yet done:** browser-level verification; production build verification; final visual asset integration; Vercel preview/cutover.
+- No production build has been run. Latest checks on the migration branch: `bun run typecheck` passed; `bun test` passed (**55 tests, 203 expectations across 15 files**).
 
 ## Current technical stack
 
@@ -318,15 +319,15 @@ If PWA/offline capability is not needed in the redesigned product, it can be rem
 
 ## Current known issue and baseline verification
 
-- **Confirmed PWA issue:** `src/pwa.js` omits `src/search/pipeline.js` from its shell asset list even though `src/app.js` imports it. A cold offline startup can fail if the module is not already cached.
+- **Legacy PWA issue:** `src/pwa.js` omits `src/search/pipeline.js` from its shell asset list even though `src/app.js` imports it. The legacy app's cold offline startup can fail if the module is not already cached. The new Next service worker uses a separate cache namespace.
 - **Tooling status:** `package.json` now includes Next.js dev/start/build and TypeScript type-check scripts, plus the existing Bun tests. Linting is not yet configured. The production build script exists but has not been run.
 - **Performance risks to evaluate:** whole-file reads for image fingerprints and main-thread image decoding/compression.
-- **Current tests:** `bun test`: **53 passing, 0 failing, 193 expectations across 14 files**.
+- **Current tests:** `bun test`: **55 passing, 0 failing, 203 expectations across 15 files**.
 - **Working tree at documentation time:** `icons/logo-eye.svg` and `icons/logo-kitten-film.svg` were already untracked; they are user files and were not changed.
 
 ## Remaining migration work
 
-- Migrate and verify PWA/offline app-shell behavior, or make an explicit product decision to remove it.
+- Browser-verify cold offline launch, route assets, and service-worker updates for the Next app.
 - Add browser integration tests and complete manual accessibility, mobile, storage restore, and API checks.
 - Review final behavior and Stitch imagery with the user-provided assets before production cutover.
 - Preserve the current origin and IndexedDB database identity when switching deployment to avoid stranding saved sessions.

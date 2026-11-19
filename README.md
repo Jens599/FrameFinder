@@ -34,7 +34,7 @@ Do not switch the production Vercel project to Next.js until the migration is re
 
 Vercel creates a **Preview Deployment** for pushes to non-production branches and pull requests, and updates the **Production Deployment** when changes are pushed or merged to the configured production branch (commonly `main`). Each deployment has its own HTTPS URL. Check the deployment's Vercel settings if branch mappings have been customized.
 
-Service workers and installable PWAs require a secure context: production and preview Vercel URLs use HTTPS. Localhost is also treated as secure by browsers for development. The legacy static app has offline shell caching; equivalent PWA behavior has not yet been migrated to Next.js.
+Service workers and installable PWAs require a secure context: production and preview Vercel URLs use HTTPS. Localhost is also treated as secure by browsers for development. The Next.js app now has a root-scoped manifest and service worker that precaches the Home/Dashboard routes and their Next static assets. Validate cold offline launch and updated-deployment behavior in a real browser before production cutover.
 
 ## Privacy and data flow
 
@@ -47,7 +47,7 @@ Service workers and installable PWAs require a secure context: production and pr
 
 IndexedDB persistence is subject to browser-specific storage quotas, eviction policies, private-browsing restrictions, and available device space. Large image batches can exceed the available quota. When storage is unavailable or a write fails, the app reports the problem and can retain the current session in memory for the open page, but that session may not survive a reload. Remove images or clear the session to release stored space.
 
-The legacy static app's service worker caches its app shell so a previously loaded/installed copy can open while offline. The Next.js migration does not yet include equivalent offline shell support. Searching and trace.moe requests always require a network connection. Cached app files are not a backup of session data, and browser storage can be removed by the user or browser.
+The legacy static app and the Next.js app both include service-worker app-shell caching. Saved sessions can be viewed offline when IndexedDB and the app shell are available; searching and trace.moe requests always require a network connection. Cached app files are not a backup of session data, and browser storage can be removed by the user or browser.
 
 trace.moe is a public external API with usage limits and availability controlled by its maintainers. FrameFinder spaces requests and responds to rate-limit errors, but no fixed request allowance or uptime is guaranteed. Large batches or multiple users can encounter HTTP 429 responses; wait for the indicated cooldown and retry later. Similarity results are estimates, not guaranteed identifications.
 

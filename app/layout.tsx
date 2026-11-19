@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { Geist } from "next/font/google";
-import { cn } from "@/lib/utils";
-
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+import { PwaRegistration } from "@/components/pwa-registration";
 
 export const metadata: Metadata = {
-  title: "FrameFinder",
+  title: {
+    default: "FrameFinder",
+    template: "%s · FrameFinder",
+  },
   description: "Find the anime behind the frame.",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: "/icons/icon-192.png",
+    apple: "/icons/icon-192.png",
+  },
 };
 
 export default function RootLayout({
@@ -16,8 +21,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={cn("dark", "font-sans", geist.variable)}>
-      <body>{children}</body>
+    <html lang="en" className="dark">
+      <body>
+        <PwaRegistration />
+        {children}
+      </body>
     </html>
   );
 }

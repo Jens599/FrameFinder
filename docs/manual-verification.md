@@ -15,10 +15,12 @@ Run these checks in a current desktop browser and at least one mobile browser/de
 - [ ] At desktop width, confirm setup and results remain readable together and controls do not overlap or clip.
 - [ ] At narrow mobile width and in portrait/landscape, confirm the layout stacks cleanly, text remains legible, and no horizontal scrolling is needed.
 - [ ] Confirm touch targets are comfortable and upload, settings, progress, results, and actions remain usable on a touch screen.
-- [ ] Confirm no setting uses a dropdown; radio segments retain selection, ranges update their value labels, and the “No adult threshold” toggle disables/restores the chosen threshold.
-- [ ] Switch through Detailed list, Mobile-first gallery, Compact rows, and Poster cards; confirm metadata and actions remain available. At 390px verify gallery shows two readable columns without horizontal scrolling.
-- [ ] Enter results-focus mode and exit using its visible control; verify setup hides and the results workspace expands.
-- [ ] Open a screenshot result, inspect its full candidate details, then use previous/next and back/forward; refresh the detail hash and confirm restoration. Verify boundary navigation disables and a removed/missing ID offers return to results.
+- [ ] Open the Settings dialog; verify candidate count, candidate mode, result preference, result layout, concurrency, request spacing, adult threshold, upload target, and max-dimension controls all work and persist after reload.
+- [ ] Verify that the “No adult threshold” switch disables/restores the selected threshold and result sorting/filtering responds to settings.
+- [ ] Switch through Frame list, Gallery, Compact, and Poster layouts; confirm metadata and actions remain available at desktop and narrow mobile widths.
+- [ ] Enter Focus results mode and exit using its visible control; verify the queue hides and results expand.
+- [ ] Open a frame detail; use previous/next and browser back/forward. Refresh a `#result/<id>` detail URL and confirm restoration; verify navigation boundaries disable correctly.
+- [ ] On a clean browser profile, confirm Home appears first, “Open FrameFinder” enters the Dashboard, and subsequent visits open the Dashboard. Use “About” to intentionally revisit Home.
 - [ ] Verify the file picker and drag/drop where supported; test valid JPEG, PNG, and WebP files plus unsupported files.
 - [ ] Copy a JPEG, PNG, or WebP image and paste into the app; confirm it is added and deduplicated normally. Paste ordinary text and confirm the browser handles it without interruption.
 
@@ -44,14 +46,14 @@ Run these checks in a current desktop browser and at least one mobile browser/de
 
 - [ ] On an HTTPS deployment, confirm the manifest loads, icons resolve, and the service worker installs/controls the app without console errors.
 - [ ] Check browser install/add-to-home-screen support where available, launch in standalone mode, and verify the app scope and icon.
-- [ ] Load the app once, then go offline and reload/open it. Confirm the static shell is available and the saved session appears if browser storage is available.
+- [ ] Visit Home and Dashboard online so the service worker is installed; then go offline and cold-open/reload both routes. Confirm cached Next static chunks load and the saved session appears if browser storage is available.
 - [ ] While offline, confirm search clearly requires a connection; restore connectivity and verify search can proceed.
-- [ ] Deploy an update and confirm a refreshed deployment loads current assets without deleting IndexedDB session data.
+- [ ] Deploy an update and confirm a refreshed deployment loads current route assets without deleting IndexedDB session data. Verify old cache versions are removed.
 
 ## Vercel preview and production
 
-- [ ] Confirm the existing private GitHub repository connection in Vercel and verify settings: **Other** preset, no build command, and `.` output directory/root.
-- [ ] Push a test change to a non-production branch and confirm its Preview Deployment builds without a build step and serves the app over HTTPS.
-- [ ] Verify preview `index.html`, CSS, manifest, icons, JavaScript modules, and service worker all load at correct paths; test PWA registration and offline shell on the preview origin.
+- [ ] Before cutover, preserve the current static production project. For the Next.js preview, use Vercel's Next.js framework detection/default output settings and verify the repository root.
+- [ ] Push a test change to a non-production branch and confirm its Next.js Preview Deployment serves the app over HTTPS.
+- [ ] Verify `/`, `/dashboard`, Next static chunks, manifest, icons, and service worker load at correct paths; test first-visit routing and offline shell on the preview origin.
 - [ ] Push/merge to the configured production branch and confirm Vercel updates the Production Deployment. Repeat asset-path and basic smoke checks there.
 - [ ] Confirm production and preview origins each have a functioning service-worker scope and do not share browser-origin storage unexpectedly.

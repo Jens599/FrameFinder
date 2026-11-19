@@ -29,6 +29,7 @@ import { searchPreparedImage } from "@/src/search/client.js";
 import { runSearchPipeline } from "@/src/search/pipeline.js";
 import { orderMatches } from "@/src/search/normalize.js";
 import { serializeCSV } from "@/src/results/export.js";
+import { parseResultHash, resultHash } from "@/src/results/navigation.js";
 import { uploadLimitAt, uploadLimitIndex } from "@/src/settings.js";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -154,6 +155,7 @@ export function DashboardWorkspace() {
   const [items, setItems] = useState<FrameItem[]>([]);
   const itemsRef = useRef<FrameItem[]>([]);
   const storeRef = useRef<ReturnType<typeof createSessionStore> | null>(null);
+  const preferenceWritesRef = useRef<Promise<void>>(Promise.resolve());
   const schedulerRef = useRef<ReturnType<typeof createScheduler> | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const [restoring, setRestoring] = useState(true);
@@ -178,6 +180,7 @@ export function DashboardWorkspace() {
   const selectedIndex = selectedItem ? items.findIndex((item) => item.id === selectedItem.id) : -1;
   const completion = progress.total ? Math.round((progress.search / progress.total) * 100) : 0;
   const completed = items.filter((item) => item.state === "done").length;
+  const processed = items.filter((item) => ["done", "error", "stopped"].includes(item.state)).length;
   const matchesFound = items.filter((item) => item.matches.length > 0).length;
   const activeSearches = items.filter((item) => item.state === "searching").length;
 
@@ -305,15 +308,31 @@ export function DashboardWorkspace() {
     };
   }, [announce, publishItems]);
 
+  useEffect(() => {
+    const syncFromHash = () => setSelectedId(parseResultHash(window.location.hash));
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
+  }, []);
+
+  useEffect(() => {
+    const currentId = parseResultHash(window.location.hash);
+    if (selectedId && currentId !== selectedId) {
+      window.location.hash = resultHash(selectedId);
+    } else if (!selectedId && currentId) {
+      window.location.hash = "";
+    }
+  }, [selectedId]);
+
   const updatePreference = useCallback((key: keyof Preferences, value: Preferences[keyof Preferences]) => {
-    setPreferences((current) => {
-      const next = { ...current, [key]: value };
-      const persistedValue = key === "maxupload" ? uploadLimitAt(Number(value)) : value;
-      void storeRef.current?.savePreferences({ [key]: persistedValue }).catch((error: Error) => {
-        setWarning(`Could not save preferences: ${error.message}`);
-      });
-      return next;
-    });
+    setPreferences((current) => ({ ...current, [key]: value }));
+    const persistedValue = key === "maxupload" ? uploadLimitAt(Number(value)) : value;
+    preferenceWritesRef.current = preferenceWritesRef.current
+      .catch(() => {})
+      .then(async () => {
+        await storeRef.current?.savePreferences({ [key]: persistedValue });
+      })
+      .catch((error: Error) => setWarning(`Could not save preferences: ${error.message}`));
   }, []);
 
   const runSearch = useCallback(async (target = itemsRef.current.filter((item) => ["ready", "error", "stopped"].includes(item.state))) => {
@@ -391,11 +410,13 @@ export function DashboardWorkspace() {
 
   async function clearSession() {
     try {
+      await preferenceWritesRef.current.catch(() => {});
       await storeRef.current?.clear();
       itemsRef.current.forEach((item) => URL.revokeObjectURL(item.url));
       publishItems([]);
       setPreferences(DEFAULT_PREFERENCES);
       setProgress({ preparation: 0, search: 0, total: 0 });
+      setSelectedId(null);
       setWarning("");
       setClearOpen(false);
       announce("Session cleared.");
@@ -633,7 +654,7 @@ export function DashboardWorkspace() {
               </div>
             </div>
             <div className="mb-4 flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs text-muted-foreground" aria-label="Search statistics">
-              <span>{completed} processed</span>
+              <span>{processed} processed</span>
               <span>{matchesFound} matched</span>
               <span>{activeSearches} active</span>
               <span>{items.filter((item) => ["ready", "prepared"].includes(item.state)).length} queued</span>

@@ -1,6 +1,6 @@
 # FrameFinder: Technical Overview and Next.js Migration Recommendations
 
-**Status:** preparation document; no application migration has been performed.  
+**Status:** migration in progress on `feat/nextjs-migration`; production cutover has not happened.
 **Migration principle:** preserve user-visible capabilities and data semantics, not the existing UI, visual design, layout, or source organization. Those are replaceable.
 
 ## Executive summary
@@ -10,6 +10,17 @@ FrameFinder is currently a static, browser-only anime-frame search app. It accep
 The recommended destination is a **Next.js App Router application with TypeScript**, deployed on Vercel. Keep image processing, session persistence, and trace.moe requests in the browser. Use React for the replaceable UI, but keep search and storage behavior in framework-independent modules where practical. This avoids moving private image payloads through a new server and reduces migration risk.
 
 The product should have separate Home and Dashboard routes. Home is the first-visit welcome page; after a user chooses to open the app, later visits should go directly to the Dashboard. The dashboard remains the working application.
+
+## Current migration status
+
+- Added the Next.js App Router foundation, TypeScript, Tailwind CSS v4, and shadcn/ui (Base UI implementation), with Bun scripts for development, tests, type-checking, and production build.
+- Added separate responsive Home and Dashboard routes. Home gates the welcome experience on the persistent first-visit preference; Dashboard marks the app as entered.
+- Ported the Dashboard workflow to React while reusing the existing tested browser modules for validation/deduplication, image compression, request scheduling, search pipeline, trace.moe response normalization, IndexedDB, CSV serialization, and result hash navigation.
+- Migrated queue/search statuses, cancellation/retry, settings, local session restore, copy/export, detail navigation, connection state, and responsive result views. Standard controls use shadcn/ui components where applicable; image drop and result presentation remain app-specific.
+- Applied the Stitch design direction as a provisional Tailwind/shadcn implementation. The archive itself did not include the referenced sample image assets; the Home preview currently uses generated CSS placeholders.
+- Existing `index.html` implementation, source modules, service worker, and static deployment are retained during the migration.
+- **Not yet done:** migrate PWA/offline shell behavior; browser-level verification; production build verification; final visual asset integration; Vercel preview/cutover.
+- No production build has been run. Latest checks on the migration branch: `bun run typecheck` passed; `bun test` passed (**53 tests, 193 expectations**).
 
 ## Current technical stack
 
@@ -106,6 +117,7 @@ The following behaviors define the migration scope. Implementations and presenta
 - **Component reuse rule:** prefer an existing shadcn/ui component (and compose its primitives) over creating a new control from scratch whenever it fits the interaction. Build custom UI only for app-specific behavior or visuals not covered by the catalog, such as the image dropzone, queue row, and anime result card.
 - **Bun** for package management, scripts, and test execution to match the project environment.
 - Keep application logic in plain TypeScript modules with injected browser/API dependencies where practical; React components should orchestrate and render rather than own retry/storage algorithms.
+- **No React Query/TanStack Query initially:** trace.moe image searches are explicit mutations, IndexedDB owns local persistence, and the existing scheduler/pipeline already manages retries, cancellation, and concurrency. Adding another cache/retry layer would duplicate policy. Reconsider only if the app gains cacheable remote reads.
 - Vitest or Bun test runner for unit/integration tests, plus Playwright for high-value browser workflows. Choose one unit-test setup and standardize it during migration.
 - Vercel deployment using a standard Next.js build, rather than the current static “Other” configuration.
 
@@ -307,14 +319,14 @@ If PWA/offline capability is not needed in the redesigned product, it can be rem
 ## Current known issue and baseline verification
 
 - **Confirmed PWA issue:** `src/pwa.js` omits `src/search/pipeline.js` from its shell asset list even though `src/app.js` imports it. A cold offline startup can fail if the module is not already cached.
-- **Tooling gap:** current `package.json` defines only `bun test`; it has no build, lint, or type-check commands.
+- **Tooling status:** `package.json` now includes Next.js dev/start/build and TypeScript type-check scripts, plus the existing Bun tests. Linting is not yet configured. The production build script exists but has not been run.
 - **Performance risks to evaluate:** whole-file reads for image fingerprints and main-thread image decoding/compression.
-- **Baseline tests:** the repository analysis ran `bun test`: **53 passing, 0 failing, 193 expectations across 14 files**. Re-run before migration because the working tree may have changed.
+- **Current tests:** `bun test`: **53 passing, 0 failing, 193 expectations across 14 files**.
 - **Working tree at documentation time:** `icons/logo-eye.svg` and `icons/logo-kitten-film.svg` were already untracked; they are user files and were not changed.
 
-## Non-goals for this preparation
+## Remaining migration work
 
-- No Next.js scaffolding or application code has been added, and no builds have been run.
-- No visual design has been selected or implemented.
-- No existing UI, icons, or user changes have been replaced.
-- This document recommends a migration path; it does not claim that migration work or manual browser verification has been completed.
+- Migrate and verify PWA/offline app-shell behavior, or make an explicit product decision to remove it.
+- Add browser integration tests and complete manual accessibility, mobile, storage restore, and API checks.
+- Review final behavior and Stitch imagery with the user-provided assets before production cutover.
+- Preserve the current origin and IndexedDB database identity when switching deployment to avoid stranding saved sessions.

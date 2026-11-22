@@ -1,34 +1,46 @@
 # FrameFinder
 
-FrameFinder is a static, browser-based anime scene search desk. Select, drop, or paste screenshots, search them through trace.moe, and review candidate titles, episodes, timestamps, and similarity scores. Adjust preferences with segmented controls and sliders, choose among four responsive result layouts, or open a dedicated detail view for a frame. It uses native HTML, CSS, and JavaScript modules; there is no application build step or FrameFinder backend.
+FrameFinder is a browser-based anime scene search desk. Select, drop, or paste screenshots, search them through trace.moe, and review candidate titles, episodes, timestamps, and similarity scores. The Next.js migration is underway on `feat/nextjs-migration`; the original static implementation remains available in `index.html` and `src/` while routes and behavior are moved. The Next.js app uses React, TypeScript, Tailwind CSS, and shadcn/ui, with image processing and session storage remaining in the browser.
 
 ## Run locally
 
-Install [Bun](https://bun.sh/) for the development test runner, then:
+Install [Bun](https://bun.sh/), then run the Next.js app:
 
 ```sh
 bun install
-bun test
-bunx serve .
+bun run dev
 ```
 
-Open the local URL printed by `bunx serve`. A local static server is needed for ES modules and service-worker behavior; opening `index.html` as a `file:` URL is not equivalent. The application itself has no runtime package-install requirement.
+Run tests and TypeScript checks:
+
+```sh
+bun test
+bun run typecheck
+```
+
+Run the Chromium end-to-end checks (after installing the browser once with `bunx playwright install chromium`):
+
+```sh
+bun run test:e2e
+```
+
+To inspect the legacy static app during migration, use `bunx serve .` and open its printed URL. Do not open `index.html` as a `file:` URL.
 
 ## Deploy to Vercel
 
-The Vercel project is connected to the owner's **private GitHub repository** and deploys changes pushed to its production branch. The production site is [framefinder-kappa.vercel.app](https://framefinder-kappa.vercel.app/); the GitHub repository homepage points to the same URL.
+The Vercel project is connected to the owner's **private GitHub repository** and deploys changes pushed to its production branch. The production site is [framefinder-kappa.vercel.app](https://framefinder-kappa.vercel.app/); the GitHub repository homepage points to the same URL. Production remains on the existing static deployment until the Next.js migration is verified and intentionally cut over.
 
-If recreating the Vercel integration, choose **Add New → Project**, connect the GitHub account, and import the private FrameFinder repository. Confirm the production branch and configure the project as a static site:
+The current production project is configured as a static site:
 
 - Framework preset: **Other** (static)
 - Build command: leave empty / **No Build Command**
 - Output directory: `.`
 - Root directory: `.`
-The repository root contains `index.html`; no generated output or environment variables are required. After setup, push to the configured production branch for a production deployment; pushes to other branches and pull requests create previews according to the Vercel project settings.
+The migration branch includes a `vercel.json` Next.js framework override so its Preview deployments use Next.js without changing the project's global static settings. **Do not merge this PR until the migration is approved for production cutover**: the override will also apply after merge. Preserve the existing production domain to retain access to origin-scoped IndexedDB data.
 
 Vercel creates a **Preview Deployment** for pushes to non-production branches and pull requests, and updates the **Production Deployment** when changes are pushed or merged to the configured production branch (commonly `main`). Each deployment has its own HTTPS URL. Check the deployment's Vercel settings if branch mappings have been customized.
 
-The app shell and manifest use relative paths, so deployment at the Vercel project root is the supported setup. Service workers and installable PWAs require a secure context: production and preview Vercel URLs use HTTPS. Localhost is also treated as secure by browsers for development. Browser installation UI and capabilities vary by browser and operating system.
+Service workers and installable PWAs require a secure context: production and preview Vercel URLs use HTTPS. Localhost is also treated as secure by browsers for development. The Next.js app now has a root-scoped manifest and service worker that precaches the Home/Dashboard routes and their Next static assets. Validate cold offline launch and updated-deployment behavior in a real browser before production cutover.
 
 ## Privacy and data flow
 
@@ -41,7 +53,7 @@ The app shell and manifest use relative paths, so deployment at the Vercel proje
 
 IndexedDB persistence is subject to browser-specific storage quotas, eviction policies, private-browsing restrictions, and available device space. Large image batches can exceed the available quota. When storage is unavailable or a write fails, the app reports the problem and can retain the current session in memory for the open page, but that session may not survive a reload. Remove images or clear the session to release stored space.
 
-The service worker caches the static app shell so a previously loaded/installed app can open while offline, and saved sessions can be viewed when IndexedDB remains available. Searching, retries, and other trace.moe requests require a network connection. Cached app files are not a backup of session data, and browser storage can be removed by the user or browser.
+The legacy static app and the Next.js app both include service-worker app-shell caching. Saved sessions can be viewed offline when IndexedDB and the app shell are available; searching and trace.moe requests always require a network connection. Cached app files are not a backup of session data, and browser storage can be removed by the user or browser.
 
 trace.moe is a public external API with usage limits and availability controlled by its maintainers. FrameFinder spaces requests and responds to rate-limit errors, but no fixed request allowance or uptime is guaranteed. Large batches or multiple users can encounter HTTP 429 responses; wait for the indicated cooldown and retry later. Similarity results are estimates, not guaranteed identifications.
 

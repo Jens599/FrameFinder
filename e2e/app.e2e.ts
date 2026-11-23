@@ -41,7 +41,7 @@ test("image intake persists in IndexedDB and duplicate files are skipped", async
     buffer: tinyPng,
   });
   await expect(page.getByText("sample.png", { exact: true })).toBeVisible();
-  await expect(page.getByText("1 added · 0 skipped")).toBeVisible();
+  await expect(page.getByRole("status").getByText("1 image added.")).toBeVisible();
 
   await page.reload();
   await expect(page.getByText("sample.png", { exact: true })).toBeVisible();
@@ -51,8 +51,40 @@ test("image intake persists in IndexedDB and duplicate files are skipped", async
     mimeType: "image/png",
     buffer: tinyPng,
   });
-  await expect(page.getByText("0 added · 1 skipped")).toBeVisible();
+  await expect(page.getByRole("status").getByText(/0 images added\. Skipped: sample-copy\.png — duplicate\./)).toBeVisible();
   await expect(page.getByText("sample-copy.png", { exact: true })).toHaveCount(0);
+});
+
+test("duplicate intake is explained, removed frames can be undone, and secondary actions stay disclosed", async ({ page }) => {
+  await page.goto("/dashboard");
+  await expect(page.getByRole("button", { name: "Choose images" })).toBeEnabled();
+  await page.locator('input[type="file"]').setInputFiles([
+    {
+      name: "restore-me.png",
+      mimeType: "image/png",
+      buffer: tinyPng,
+    },
+    {
+      name: "duplicate.png",
+      mimeType: "image/png",
+      buffer: tinyPng,
+    },
+  ]);
+
+  await expect(page.getByRole("status").getByText(
+    "1 image added. Skipped: duplicate.png — duplicate.",
+  )).toBeVisible();
+  await expect(page.getByText("restore-me.png", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Remove restore-me.png" }).click();
+  await expect(page.getByText("Removed restore-me.png")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("restore-me.png", { exact: true })).toBeVisible();
+  await expect(page.getByText("Removed restore-me.png")).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.getByText("restore-me.png", { exact: true })).toBeVisible();
+  await page.locator("summary").filter({ hasText: "More" }).first().click();
+  await expect(page.getByRole("button", { name: "Copy all titles" })).toBeDisabled();
 });
 
 test("settings dialog is usable and session clearing removes stored frames", async ({ page }) => {
@@ -73,11 +105,13 @@ test("settings dialog is usable and session clearing removes stored frames", asy
   await expect(settings).toHaveAttribute("data-slot", "dialog-content");
   const candidateMode = settings.getByRole("radiogroup", { name: "Candidate mode" });
   await expect(candidateMode.getByRole("radio", { name: "All scenes" })).toBeChecked();
-  await expect(settings.getByRole("combobox", { name: "Parallel searches" })).toContainText("1 search");
   await candidateMode.getByRole("radio", { name: "All scenes" }).focus();
   await candidateMode.getByRole("radio", { name: "All scenes" }).press("ArrowRight");
   await expect(candidateMode.getByRole("radio", { name: "Unique titles" })).toBeChecked();
-  const spacing = settings.getByRole("combobox", { name: "Request spacing" });
+  await expect(settings.getByRole("combobox", { name: "Delay between searches" })).toHaveCount(0);
+  await settings.locator("summary").filter({ hasText: "Advanced search & image settings" }).click();
+  await expect(settings.getByRole("combobox", { name: "Searches at once" })).toContainText("1 search");
+  const spacing = settings.getByRole("combobox", { name: "Delay between searches" });
   await spacing.click();
   await page.getByRole("option", { name: "7.5 seconds" }).click();
   await expect(spacing).toContainText("7.5 seconds");
@@ -88,7 +122,8 @@ test("settings dialog is usable and session clearing removes stored frames", asy
   await page.getByRole("button", { name: "Settings" }).click();
   settings = page.getByRole("dialog");
   await expect(settings.getByRole("radiogroup", { name: "Candidate mode" }).getByRole("radio", { name: "Unique titles" })).toBeChecked();
-  await expect(settings.getByRole("combobox", { name: "Request spacing" })).toContainText("7.5 seconds");
+  await settings.locator("summary").filter({ hasText: "Advanced search & image settings" }).click();
+  await expect(settings.getByRole("combobox", { name: "Delay between searches" })).toContainText("7.5 seconds");
   await settings.locator('[data-slot="dialog-footer"]').getByRole("button", { name: "Close" }).click();
 
   await page.getByRole("button", { name: "Clear session" }).click();
@@ -132,7 +167,8 @@ test("search results flow through the trace.moe pipeline into frame details", as
   await page.getByRole("button", { name: "Details" }).click();
   const details = page.getByRole("dialog");
   await expect(details.getByText("Test Anime")).toBeVisible();
-  await expect(details.getByText(/Episode 4 · 1:23 · 97\.0%/)).toBeVisible();
+  await expect(details.getByText(/Episode 4 · 1:23 · 97\.0% similarity estimate/)).toBeVisible();
+  await expect(page.getByText("97.0% est.")).toBeVisible();
   await expect(page).toHaveURL(/#result\/[^/?#]+$/);
   await page.reload();
   await expect(page.getByRole("dialog").getByText("Test Anime")).toBeVisible();
@@ -167,7 +203,8 @@ test("failed API searches can be retried successfully", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Choose images" })).toBeEnabled();
   await page.getByRole("button", { name: "Settings" }).click();
   const settings = page.getByRole("dialog");
-  await settings.getByRole("combobox", { name: "Request spacing" }).click();
+  await settings.locator("summary").filter({ hasText: "Advanced search & image settings" }).click();
+  await settings.getByRole("combobox", { name: "Delay between searches" }).click();
   await page.getByRole("option", { name: "2.5 seconds" }).click();
   await settings.locator('[data-slot="dialog-footer"]').getByRole("button", { name: "Close" }).click();
   await page.locator('input[type="file"]').setInputFiles({
@@ -176,7 +213,7 @@ test("failed API searches can be retried successfully", async ({ page }) => {
     buffer: tinyPng,
   });
   await page.getByRole("button", { name: "Search frames" }).click();
-  await expect(page.getByText("API HTTP 400")).toBeVisible();
+  await expect(page.getByText("The search service could not read this response. Try this frame again.")).toBeVisible();
   await page.getByRole("button", { name: "Retry retry-me.png" }).click();
   await expect(page.getByRole("heading", { name: "Recovered Anime" })).toBeVisible({ timeout: 20_000 });
   expect(requests).toBe(2);
@@ -215,7 +252,8 @@ test("an in-flight search can be stopped and retried", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Choose images" })).toBeEnabled();
   await page.getByRole("button", { name: "Settings" }).click();
   const settings = page.getByRole("dialog");
-  await settings.getByRole("combobox", { name: "Request spacing" }).click();
+  await settings.locator("summary").filter({ hasText: "Advanced search & image settings" }).click();
+  await settings.getByRole("combobox", { name: "Delay between searches" }).click();
   await page.getByRole("option", { name: "2.5 seconds" }).click();
   await settings.locator('[data-slot="dialog-footer"]').getByRole("button", { name: "Close" }).click();
   await page.locator('input[type="file"]').setInputFiles({

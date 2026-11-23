@@ -574,11 +574,13 @@ export function DashboardWorkspace() {
               <CardContent className="flex min-h-52 flex-col items-center justify-center p-6 text-center">
                 <FileImage className="size-9 text-primary" aria-hidden="true" />
                 <p className="mt-4 font-medium">Drop screenshots here or browse</p>
-                <p className="mt-1 text-sm text-muted-foreground">JPEG, PNG, or WebP · drag, choose files, or paste</p>
+                <p id="image-upload-help" className="mt-1 text-sm text-muted-foreground">JPEG, PNG, or WebP · drag, choose files, or paste</p>
                 <input
                   ref={fileInputRef}
                   className="sr-only"
                   type="file"
+                  aria-hidden="true"
+                  tabIndex={-1}
                   accept="image/jpeg,image/png,image/webp"
                   multiple
                   onChange={(event) => {
@@ -586,7 +588,7 @@ export function DashboardWorkspace() {
                     event.currentTarget.value = "";
                   }}
                 />
-                <Button className="mt-4" variant="outline" disabled={restoring || adding || running} onClick={() => fileInputRef.current?.click()}>
+                <Button className="mt-4" variant="outline" aria-describedby="image-upload-help" disabled={restoring || adding || running} onClick={() => fileInputRef.current?.click()}>
                   {adding ? <Spinner /> : null}
                   {adding ? "Adding images…" : "Choose images"}
                 </Button>
@@ -660,23 +662,23 @@ export function DashboardWorkspace() {
             </Card>
           </div>
 
-          <section aria-labelledby="matches-heading" className={focusResults ? "lg:col-span-2" : ""}>
+          <section aria-labelledby="matches-heading" className={`min-w-0 ${focusResults ? "lg:col-span-2" : ""}`}>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
               <div>
                 <h2 id="matches-heading" className="text-xl font-semibold">Matched scenes</h2>
                 <p className="mt-1 text-sm text-muted-foreground">{matchesFound} frame{matchesFound === 1 ? "" : "s"} with results</p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" aria-pressed={focusResults} onClick={() => setFocusResults((value) => !value)}>
                   {focusResults ? "Show setup" : "Focus results"}
                 </Button>
-                <Button variant="outline" size="sm" disabled={!visibleTitles.length} onClick={() => void copyTitles(visibleTitles.join("\n"))}>
-                  <Copy aria-hidden="true" /> <span className="hidden md:inline">Copy visible</span>
+                <Button variant="outline" size="sm" aria-label="Copy visible titles" disabled={!visibleTitles.length} onClick={() => void copyTitles(visibleTitles.join("\n"))}>
+                  <Copy aria-hidden="true" /> Copy visible
                 </Button>
-                <Button variant="outline" size="sm" disabled={!allTitles.length} onClick={() => void copyTitles(allTitles.join("\n"))}>
-                  <Clipboard aria-hidden="true" /> <span className="hidden md:inline">Copy all</span>
+                <Button variant="outline" size="sm" aria-label="Copy all titles" disabled={!allTitles.length} onClick={() => void copyTitles(allTitles.join("\n"))}>
+                  <Clipboard aria-hidden="true" /> Copy all
                 </Button>
-                <Button variant="outline" size="sm" disabled={!allTitles.length} onClick={async () => {
+                <Button variant="outline" size="sm" aria-label="Copy titles separately" disabled={!allTitles.length} onClick={async () => {
                   try {
                     if (!navigator.clipboard?.write || !window.ClipboardItem) throw new Error("Separate items unavailable");
                     await navigator.clipboard.write(allTitles.map((title) => new ClipboardItem({
@@ -687,12 +689,12 @@ export function DashboardWorkspace() {
                     await copyTitles(allTitles.join("\n"));
                   }
                 }}>
-                  <span className="hidden md:inline">Copy separately</span><Clipboard className="md:hidden" aria-hidden="true" />
+                  <Clipboard aria-hidden="true" /> Copy separately
                 </Button>
                 <Button variant="outline" size="sm" disabled={!items.length} onClick={exportCsv}>Export CSV</Button>
               </div>
             </div>
-            <div className="mb-4 flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs text-muted-foreground" aria-label="Search statistics">
+            <div role="group" aria-label="Search statistics" className="mb-4 flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs text-muted-foreground">
               <span>{processed} processed</span>
               <span>{matchesFound} matched</span>
               <span>{activeSearches} active</span>
